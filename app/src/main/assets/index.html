@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>Mita</title>
+<style>
+:root{--bg:#e9ecf3;--tx:#171a24;--az:#1d3fd1;--alto:6px 6px 14px #c5cad8,-6px -6px 14px #fff;--hundido:inset 4px 4px 9px #c8cddb,inset -4px -4px 9px #fff}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;font-family:system-ui,sans-serif}
+body{background:var(--bg);color:var(--tx);min-height:100vh}
+header{position:sticky;top:0;z-index:2;padding:14px 16px 10px;background:#e9ecf3c0;backdrop-filter:blur(16px)}
+h1{font-size:30px;margin-bottom:12px}h1 small{font-size:13px;color:#777d90;margin-left:8px;font-weight:500}
+input,select,textarea{width:100%;border:0;outline:0;background:var(--bg);box-shadow:var(--hundido);border-radius:16px;padding:13px 15px;font-size:15px;color:var(--tx)}
+.filtros{display:flex;gap:10px;margin-top:12px}.filtros select{box-shadow:var(--alto);padding:10px;font-size:13px}
+main{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:18px;padding:12px 16px 110px}
+.carta{border-radius:22px;padding:8px;box-shadow:var(--alto);border:0;background:var(--bg);text-align:left;color:var(--tx);min-width:0;transition:.15s}
+.carta:active{box-shadow:var(--hundido);transform:scale(.97)}
+.foto{aspect-ratio:2/3;border-radius:16px;background:linear-gradient(135deg,#dfe4f7,#f7e4f1) center/cover;position:relative;display:flex;align-items:center;justify-content:center;font-size:42px;color:var(--az)}
+.chip{position:absolute;left:6px;bottom:6px;font-size:11px;font-style:normal;padding:4px 9px;border-radius:20px;background:#ffffffa8;backdrop-filter:blur(8px);border:1px solid #fff;color:var(--tx)}
+.carta b{display:block;font-size:14px;margin:8px 4px 2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.carta span{font-size:12px;color:#777d90;margin:0 4px}
+.vacio{grid-column:1/-1;text-align:center;color:#777d90;padding-top:80px}
+.mas{position:fixed;right:22px;bottom:26px;width:64px;height:64px;border-radius:50%;border:1px solid #fff;background:#ffffff70;backdrop-filter:blur(14px) saturate(180%);box-shadow:0 8px 24px #1d3fd140,inset 0 2px 6px #fff;font-size:34px;color:var(--az);z-index:3}
+.velo{position:fixed;inset:0;background:#2a2f4555;z-index:4;opacity:0;pointer-events:none;transition:.25s}
+form{position:fixed;left:0;right:0;bottom:0;max-height:92vh;overflow-y:auto;z-index:5;padding:20px 18px 30px;border-radius:32px 32px 0 0;background:#eef0f7e6;backdrop-filter:blur(24px) saturate(180%);border-top:2px solid #fff;transform:translateY(105%);visibility:hidden;transition:.35s cubic-bezier(.3,1.25,.5,1)}
+body.abierto .velo{opacity:1;pointer-events:auto}body.abierto form{transform:none;visibility:visible}body.abierto{overflow:hidden}
+label{display:block;font-size:12px;color:#666c80;margin:14px 4px 6px}
+.dos{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
+#vista{width:130px;margin:6px auto 0;box-shadow:var(--alto)}
+.botones{display:flex;gap:12px;margin-top:22px}.botones button{flex:1;border:0;border-radius:18px;padding:15px;font-size:15px;font-weight:600;background:var(--bg);box-shadow:var(--alto);color:var(--tx)}
+.botones button:active{box-shadow:var(--hundido)}.botones .ok{color:var(--az)}.botones .borrar{color:#c4284a}
+[hidden]{display:none!important}
+</style></head><body>
+<header>
+  <h1>Mita<small id="total"></small></h1>
+  <input id="buscar" type="search" placeholder="Buscar anime…">
+  <div class="filtros">
+    <select id="fEstado"></select><select id="fGenero"></select>
+    <select id="orden"><option value="nuevo">Recientes</option><option value="nombre">A-Z</option><option value="nota">Mejor nota</option><option value="anio">Año</option></select>
+  </div>
+</header>
+<main id="galeria"></main>
+<button class="mas" id="mas" aria-label="Agregar anime">+</button>
+<div class="velo" id="velo"></div>
+<form id="form">
+  <div class="foto" id="vista">+</div>
+  <input id="archivo" type="file" accept="image/*" hidden>
+  <label>Nombre</label><input name="nombre" required>
+  <label>Sinopsis</label><textarea name="sinopsis" rows="4"></textarea>
+  <label>Géneros (separados por coma)</label><input name="generos">
+  <div class="dos">
+    <div><label>Estado</label><select name="estado"><option>Visto</option><option>Viendo</option><option>Pendiente</option><option>Abandonado</option></select></div>
+    <div><label>Nota (0-10)</label><input name="nota" type="number" min="0" max="10" step="0.1"></div>
+    <div><label>Año</label><input name="anio" type="number"></div>
+    <div><label>Estudio</label><input name="estudio"></div>
+    <div><label>Temporadas</label><input name="temporadas" type="number" min="0"></div>
+    <div><label>Episodios</label><input name="episodios" type="number" min="0"></div>
+  </div>
+  <label>Notas personales</label><textarea name="notas" rows="2"></textarea>
+  <div class="botones">
+    <button type="button" class="borrar" id="borrar">Borrar</button>
+    <button type="button" id="cancelar">Cancelar</button>
+    <button class="ok">Guardar</button>
+  </div>
+</form>
+<script>
+const $=id=>document.getElementById(id), form=$('form');
+const ESTADOS=['Visto','Viendo','Pendiente','Abandonado'];
+let db, lista=[], actual=null, portada='';
+const op=(modo,fn)=>new Promise((ok,mal)=>{const t=db.transaction('animes',modo), r=fn(t.objectStore('animes'));t.oncomplete=()=>ok(r.result);t.onerror=t.onabort=()=>mal(t.error)});
+const generos=a=>(a.generos||'').split(',').map(g=>g.trim()).filter(Boolean);
+const llano=s=>(s||'').normalize('NFD').replace(/\p{M}/gu,'').toLowerCase();
+function crear(tag,clase,texto){const e=document.createElement(tag);if(clase)e.className=clase;if(texto!=null)e.textContent=texto;return e}
+function opciones(sel,titulo,valores){const v=sel.value;sel.replaceChildren(new Option(titulo,''),...valores.map(x=>new Option(x,x)));sel.value=valores.includes(v)?v:''}
+function pintar(){
+  const q=llano($('buscar').value), e=$('fEstado').value, g=$('fGenero').value, o=$('orden').value;
+  const ver=lista.filter(a=>(!q||llano([a.nombre,a.generos,a.estudio,a.anio].join(' ')).includes(q))&&(!e||a.estado===e)&&(!g||generos(a).includes(g)))
+    .sort((a,b)=>o==='nombre'?a.nombre.localeCompare(b.nombre):o==='nota'?(b.nota||0)-(a.nota||0):o==='anio'?(b.anio||0)-(a.anio||0):b.id-a.id);
+  $('total').textContent=lista.length+' animes';
+  $('galeria').replaceChildren(...ver.map(a=>{
+    const c=crear('button','carta'), f=crear('div','foto',a.portada?'':a.nombre[0]);
+    if(a.portada)f.style.backgroundImage=`url(${a.portada})`;
+    f.append(crear('i','chip',a.nota?'★ '+a.nota:a.estado));
+    c.append(f,crear('b','',a.nombre),crear('span','',[a.anio,a.estado].filter(Boolean).join(' · ')));
+    c.onclick=()=>abrir(a);return c}));
+  if(!ver.length)$('galeria').append(crear('p','vacio',lista.length?'Sin resultados':'Toca + para agregar tu primer anime'));
+}
+function mostrarPortada(){$('vista').style.backgroundImage=portada?`url(${portada})`:'';$('vista').textContent=portada?'':'+'}
+function abrir(a){actual=a||null;form.reset();if(a)for(const el of form.elements)if(el.name)el.value=a[el.name]??'';
+  portada=a?.portada||'';mostrarPortada();$('borrar').hidden=!a;document.body.classList.add('abierto');form.scrollTop=0}
+function cerrar(){if(!document.body.classList.contains('abierto'))return false;document.activeElement.blur();document.body.classList.remove('abierto');return true}
+$('vista').onclick=()=>$('archivo').click();
+$('archivo').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
+  try{const img=await createImageBitmap(f), k=Math.min(1,600/img.width), c=crear('canvas');c.width=img.width*k;c.height=img.height*k;
+  c.getContext('2d').drawImage(img,0,0,c.width,c.height);portada=c.toDataURL('image/jpeg',.85);mostrarPortada()}catch{alert('No se pudo abrir la imagen')}};
+async function cargar(){lista=await op('readonly',s=>s.getAll());opciones($('fGenero'),'Género',[...new Set(lista.flatMap(generos))].sort());pintar()}
+form.onsubmit=async e=>{e.preventDefault();const a=Object.fromEntries(new FormData(form));a.nombre=a.nombre.trim();if(!a.nombre)return;
+  a.portada=portada;a.id=actual?actual.id:Date.now();
+  try{await op('readwrite',s=>s.put(a));cerrar();await cargar()}catch{alert('No se pudo guardar')}};
+$('borrar').onclick=async()=>{if(confirm('¿Borrar '+actual.nombre+'?')){await op('readwrite',s=>s.delete(actual.id));cerrar();cargar()}};
+$('mas').onclick=()=>abrir();$('velo').onclick=$('cancelar').onclick=cerrar;
+opciones($('fEstado'),'Estado',ESTADOS);
+for(const id of ['buscar','fEstado','fGenero','orden'])$(id).oninput=pintar;
+const r=indexedDB.open('mita',1);
+r.onupgradeneeded=()=>r.result.createObjectStore('animes',{keyPath:'id'});
+r.onsuccess=()=>{db=r.result;cargar()};
+</script></body></html>
