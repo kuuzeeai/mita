@@ -4,9 +4,7 @@ package com.kuuzeeai.mita
 
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
-import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.platform.LocalConfiguration
 import kotlinx.coroutines.delay
 
 import android.content.Intent
@@ -67,17 +65,15 @@ fun Detalle(a: Anime, almacen: Almacen, volver: () -> Unit, editar: () -> Unit, 
     // El clickable vacío evita que los toques pasen a la pantalla de atrás
     Box(Modifier.fillMaxSize().background(colores.background).clickable(null, null) {}) {
         Column(Modifier.fillMaxSize().verticalScroll(scroll).navigationBarsPadding()) {
-            // Como antes (hasta arriba y difuminada tras la portada) pero entera: su alto es 16:9
-            val alto = LocalConfiguration.current.screenWidthDp.dp * 9 / 16
-            Box(Modifier.fillMaxWidth()) {
-                Box(Modifier.fillMaxWidth().height(alto).clipToBounds()) {
+            Box(Modifier.fillMaxWidth().height(440.dp)) {
+                // Recortado: la foto se mueve al deslizar sin salirse del degradado
+                Box(Modifier.fillMaxWidth().height(360.dp).clipToBounds()) {
                     Crossfade(fotos[turno % fotos.size], Modifier.fillMaxSize().graphicsLayer { translationY = scroll.value * 0.5f }, tween(600), label = "fondo") {
-                        if (it.isEmpty()) Foto(a, almacen, Modifier.fillMaxSize())
-                        else AsyncImage(almacen.foto(it), null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit, filterQuality = FilterQuality.High)
+                        Foto(a, almacen, Modifier.fillMaxSize(), atras = true, imagen = it)
                     }
                     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.7f to Color.Transparent, 1f to colores.background)))
                 }
-                Row(Modifier.padding(start = 16.dp, end = 16.dp, top = alto - 40.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                Row(Modifier.align(Alignment.BottomStart).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                     Foto(a, almacen, Modifier.width(130.dp).aspectRatio(0.68f).clip(MaterialTheme.shapes.large))
                     Column(Modifier.weight(1f).align(Alignment.Bottom)) {
                         Text(a.nombre, color = colores.onBackground, style = MaterialTheme.typography.headlineSmallEmphasized, maxLines = 3, overflow = TextOverflow.Ellipsis)

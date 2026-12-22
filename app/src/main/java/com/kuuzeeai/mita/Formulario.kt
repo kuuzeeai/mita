@@ -107,8 +107,8 @@ fun Formulario(inicial: Anime, existe: Boolean, almacen: Almacen, cerrar: () -> 
             }
             Box(
                 Modifier.fillMaxWidth().tocable { if (galeria.isEmpty()) delCelular() else opciones = "fondo" }
-                    // Misma forma que el carrusel de Inicio, para que el encuadre coincida
-                    .aspectRatio(LocalConfiguration.current.screenWidthDp / 430f).clip(MaterialTheme.shapes.extraLarge).background(colores.surfaceContainerHigh)
+                    // Misma forma que en el detalle, para que el encuadre coincida
+                    .aspectRatio(LocalConfiguration.current.screenWidthDp / 360f).clip(MaterialTheme.shapes.extraLarge).background(colores.surfaceContainerHigh)
                     .pointerInput(a.fondo) {
                         if (a.fondo.isEmpty()) return@pointerInput
                         val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
@@ -134,7 +134,7 @@ fun Formulario(inicial: Anime, existe: Boolean, almacen: Almacen, cerrar: () -> 
                     Text("Foto de atrás", color = colores.onSurfaceVariant)
                 } else Foto(a, almacen, Modifier.fillMaxSize(), atras = true)
             }
-            if (a.fondo.isNotEmpty()) Text("Arrastra para encuadrarla en Inicio; tócala para cambiarla", style = MaterialTheme.typography.bodySmall, color = colores.onSurfaceVariant)
+            if (a.fondo.isNotEmpty()) Text("Arrastra la foto para encuadrarla; tócala para cambiarla", style = MaterialTheme.typography.bodySmall, color = colores.onSurfaceVariant)
             Entrada(a.nombre, "Nombre") { a = a.copy(nombre = it) }
             Entrada(a.sinopsis, "Sinopsis", lineas = 4) { a = a.copy(sinopsis = it) }
             Text("Estado", style = MaterialTheme.typography.titleSmall, color = colores.onBackground)
