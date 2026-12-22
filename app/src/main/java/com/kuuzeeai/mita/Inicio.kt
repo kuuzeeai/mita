@@ -161,7 +161,7 @@ fun Viendo(lista: List<Anime>, almacen: Almacen, abrir: (Anime) -> Unit) {
             Text("Marca un anime como Viendo o Pendiente y aparecerá aquí", Modifier.padding(8.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         grupos.forEach { (titulo, animes) ->
-            item(key = titulo, span = { GridItemSpan(maxLineSpan) }) {
+            if (titulo != "Estoy viendo") item(key = titulo, span = { GridItemSpan(maxLineSpan) }) {
                 Text(titulo, style = MaterialTheme.typography.headlineSmallEmphasized, color = MaterialTheme.colorScheme.onBackground)
             }
             items(animes, key = { it.id }) { Poster(it, almacen, Modifier.animateItem().fillMaxWidth(), abrir) }

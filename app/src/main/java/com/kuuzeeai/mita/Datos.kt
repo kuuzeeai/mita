@@ -89,9 +89,22 @@ class Almacen(private val ctx: Context) {
         ctx.filesDir.listFiles()?.filter { patronFoto.matches(it.name) && it.name !in usadas }?.forEach { it.delete() }
     }
 
+    private val prefs get() = ctx.getSharedPreferences("mita_ui", Context.MODE_PRIVATE)
+    private val patronCopia = Regex("(p|avatar)_[0-9]+\\.jpg")
+
+    fun desde() = prefs.getLong("desde", ctx.packageManager.getPackageInfo(ctx.packageName, 0).firstInstallTime)
+
     fun exportar(uri: Uri, lista: List<Anime>) {
+        // La lista y la configuración van siempre, aunque aún no se hayan guardado
+        guardar(lista)
+        val avatar = prefs.getString("avatar", null)
+        val ajustes = JSONObject().put("nombre", prefs.getString("nombre", null)).put("avatar", avatar)
+            .put("tema", prefs.getInt("tema", 0)).put("desde", desde())
         ZipOutputStream(ctx.contentResolver.openOutputStream(uri, "wt")!!).use { zip ->
-            (listOf("animes.json") + lista.flatMap { it.archivos() }).forEach { n ->
+            zip.putNextEntry(ZipEntry("ajustes.json"))
+            zip.write(ajustes.toString().toByteArray())
+            zip.closeEntry()
+            (listOf("animes.json") + lista.flatMap { it.archivos() } + listOfNotNull(avatar)).distinct().forEach { n ->
                 val f = foto(n)
                 if (f.exists()) {
                     zip.putNextEntry(ZipEntry(n))
@@ -105,16 +118,27 @@ class Almacen(private val ctx: Context) {
     /** Une la copia con lo que ya hay (no borra nada) y devuelve la lista resultante. */
     fun restaurar(uri: Uri, actual: List<Anime>): List<Anime> {
         var json: String? = null
+        var ajustes: String? = null
         ZipInputStream(ctx.contentResolver.openInputStream(uri)!!).use { zip ->
             while (true) {
                 val e = zip.nextEntry ?: break
                 if (e.name == "animes.json") json = String(zip.readBytes())
-                else if (patronFoto.matches(e.name)) foto(e.name).outputStream().use { zip.copyTo(it) }
+                else if (e.name == "ajustes.json") ajustes = String(zip.readBytes())
+                else if (patronCopia.matches(e.name)) foto(e.name).outputStream().use { zip.copyTo(it) }
             }
         }
         val nuevos = interpretar(json ?: error("Copia no válida"))
         val todos = (actual.associateBy { it.id } + nuevos.associateBy { it.id }).values.toList()
         guardar(todos)
+        ajustes?.let {
+            val o = JSONObject(it)
+            prefs.edit().apply {
+                if (o.has("nombre")) putString("nombre", o.getString("nombre"))
+                if (o.has("avatar")) putString("avatar", o.getString("avatar"))
+                putInt("tema", o.optInt("tema"))
+                if (o.has("desde")) putLong("desde", o.getLong("desde"))
+            }.commit()
+        }
         return todos
     }
 

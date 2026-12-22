@@ -99,7 +99,7 @@ fun App(almacen: Almacen) {
                             alImportar = { uri ->
                                 alcance.launch {
                                     val r = withContext(Dispatchers.IO) { runCatching { almacen.restaurar(uri, lista) } }
-                                    r.onSuccess { lista = it }
+                                    r.onSuccess { lista = it; (ctx as ComponentActivity).recreate() }
                                     Toast.makeText(ctx, if (r.isSuccess) "Copia restaurada" else "Archivo no válido", Toast.LENGTH_SHORT).show()
                                 }
                             },

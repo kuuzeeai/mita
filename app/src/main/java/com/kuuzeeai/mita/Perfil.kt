@@ -5,6 +5,16 @@ package com.kuuzeeai.mita
 import android.content.Context
 import android.net.Uri
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontFamily
+import org.json.JSONObject
+import kotlin.math.PI
+import kotlin.math.sin
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -44,7 +54,10 @@ import java.util.Locale
 
 // Tarjeta metálica de Jikai: entra girando, flota, brilla y se inclina con el dedo
 @Composable
-private fun Carnet(nombre: String, desde: String, foto: File?, total: Int) {
+private fun Carnet(
+    nombre: String, desde: String, foto: File?, total: Int,
+    alFoto: () -> Unit, alNombre: () -> Unit, alAjustes: () -> Unit,
+) {
     val alcance = rememberCoroutineScope()
     val entrada = remember { Animatable(0f) }
     val arrastre = remember { Animatable(Offset.Zero, Offset.VectorConverter) }
@@ -53,7 +66,7 @@ private fun Carnet(nombre: String, desde: String, foto: File?, total: Int) {
     val flota by bucle.animateFloat(0f, 1f, infiniteRepeatable(tween(3200), RepeatMode.Reverse), label = "flota")
     val brillo by bucle.animateFloat(-0.5f, 1.5f, infiniteRepeatable(tween(4200, easing = LinearEasing)), label = "brillo")
     val tinta = Color(0xFF15161A)
-    Row(
+    Box(
         Modifier.padding(horizontal = 12.dp, vertical = 16.dp).fillMaxWidth().aspectRatio(1.75f)
             .graphicsLayer {
                 val p = entrada.value
@@ -81,21 +94,65 @@ private fun Carnet(nombre: String, desde: String, foto: File?, total: Int) {
                     listOf(Color.Transparent, Color.White.copy(alpha = 0.55f), Color.Transparent),
                     startX = x - size.width * 0.25f, endX = x + size.width * 0.25f,
                 ))
-            }
-            .padding(20.dp),
-        Arrangement.spacedBy(16.dp), Alignment.CenterVertically,
+                val x0 = size.width * 0.86f
+                val tira = Path().apply {
+                    moveTo(size.width, 0f)
+                    var y = 0f
+                    while (y <= size.height) {
+                        lineTo(x0 + sin(y / size.height * 6f * PI.toFloat()) * size.width * 0.018f, y)
+                        y += 4f
+                    }
+                    lineTo(size.width, size.height)
+                    close()
+                }
+                drawPath(tira, Color(0xFFA9ABB3))
+                drawIntoCanvas { lienzo ->
+                    val pincel = android.graphics.Paint().apply {
+                        isAntiAlias = true
+                        color = 0xFF6B6D75.toInt()
+                        textSize = size.width * 0.05f
+                        typeface = android.graphics.Typeface.DEFAULT_BOLD
+                        letterSpacing = 0.12f
+                    }
+                    val c = lienzo.nativeCanvas
+                    c.save()
+                    c.translate(size.width * 0.93f, 0f)
+                    c.rotate(90f)
+                    c.drawText("MITA   MITA   MITA   MITA   MITA", pincel.textSize * 0.8f, pincel.textSize * 0.35f, pincel)
+                    c.restore()
+                }
+            },
     ) {
-        Box(Modifier.size(78.dp).clip(CircleShape).background(Color(0xFF4A4D57)), Alignment.Center) {
-            Text(nombre.take(1).uppercase(), color = Color.White, fontSize = 30.sp)
-            if (foto != null) AsyncImage(foto, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-        }
-        Column(Modifier.weight(1f)) {
-            Text("CARNET DE MITA", fontSize = 9.sp, letterSpacing = 1.sp, color = tinta)
-            Text(nombre, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, color = tinta, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text("Desde $desde", fontSize = 13.sp, color = tinta)
-            Text("$total animes", fontSize = 11.sp, color = tinta)
+        Box(
+            Modifier.align(Alignment.TopEnd).padding(top = 10.dp, end = 54.dp).size(40.dp).clip(CircleShape).clickable(onClick = alAjustes),
+            Alignment.Center,
+        ) { Icon(painterResource(R.drawable.ic_ajustes), "Ajustes", Modifier.size(20.dp), tint = Color(0xFF3B3D45)) }
+        Row(
+            Modifier.fillMaxSize().padding(start = 20.dp, end = 54.dp),
+            Arrangement.spacedBy(16.dp), Alignment.CenterVertically,
+        ) {
+            Box(Modifier.size(78.dp).clip(CircleShape).background(Color(0xFF4A4D57)).clickable(onClick = alFoto), Alignment.Center) {
+                Text(nombre.take(1).uppercase(), color = Color.White, fontSize = 30.sp)
+                if (foto != null) AsyncImage(foto, "Cambiar foto", Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            }
+            Column(Modifier.weight(1f).clickable(onClick = alNombre)) {
+                Text(nombre, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, color = tinta, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text("Desde $desde", fontSize = 13.sp, color = tinta)
+                Text("$total animes", fontSize = 12.sp, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, color = tinta)
+            }
         }
     }
+}
+
+/** Minutos por capítulo según la ficha de Jikai; 24 si no la tiene. */
+private fun minutos(a: Anime): Int {
+    val t = runCatching {
+        val d = JSONObject(a.extra).getJSONArray("datos")
+        (0 until d.length()).map { d.getJSONArray(it) }.first { it.getString(0).startsWith("Dura") }.getString(1)
+    }.getOrDefault("")
+    val h = Regex("(\\d+) *h").find(t)?.groupValues?.get(1)?.toInt() ?: 0
+    val m = Regex("(\\d+) *m").find(t)?.groupValues?.get(1)?.toInt() ?: 0
+    return (h * 60 + m).takeIf { it > 0 } ?: 24
 }
 
 @Composable
@@ -122,8 +179,9 @@ fun Perfil(
     var nombre by remember { mutableStateOf(prefs.getString("nombre", null) ?: "Invitado") }
     var avatar by remember { mutableStateOf(prefs.getString("avatar", null)) }
     var editando by remember { mutableStateOf(false) }
+    var ajustes by remember { mutableStateOf(false) }
     val desde = remember {
-        val t = ctx.packageManager.getPackageInfo(ctx.packageName, 0).firstInstallTime
+        val t = almacen.desde()
         SimpleDateFormat("d MMM yyyy", Locale.forLanguageTag("es")).format(Date(t))
     }
     val elegirFoto = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
@@ -141,41 +199,49 @@ fun Perfil(
     val importar = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { if (it != null) alImportar(it) }
     val vistos = lista.filter { it.estado == "Visto" }
     val capitulos = vistos.sumOf { it.episodios.toIntOrNull() ?: 0 }
+    val horas = vistos.sumOf { (it.episodios.toIntOrNull() ?: 0) * minutos(it) } / 60
     fun cuenta(e: String) = lista.count { it.estado == e }.toString()
 
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).statusBarsPadding().padding(bottom = 120.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        Text("Perfil", Modifier.padding(12.dp), style = MaterialTheme.typography.headlineMediumEmphasized, color = colores.onBackground)
-        Carnet(nombre, desde, avatar?.let { almacen.foto(it) }, lista.size)
-        val lado = Modifier.padding(horizontal = 12.dp)
-        Row(lado, Arrangement.spacedBy(10.dp)) {
-            OutlinedButton({ elegirFoto.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }, Modifier.weight(1f)) { Text("Cambiar foto") }
-            OutlinedButton({ editando = true }, Modifier.weight(1f)) { Text("Cambiar nombre") }
-        }
-        Button(alAgregar, lado.fillMaxWidth().height(56.dp)) {
-            Dibujo(Icono.MAS, colores.onPrimary, 18.dp)
-            Spacer(Modifier.width(10.dp))
-            Text("Agregar anime")
-        }
-        Row(lado, Arrangement.spacedBy(10.dp)) {
-            Dato(cuenta("Visto"), "animes vistos", colores.primaryContainer, colores.onPrimaryContainer, Modifier.weight(1f))
-            Dato("$capitulos", "episodios", colores.secondaryContainer, colores.onSecondaryContainer, Modifier.weight(1f))
-        }
-        Row(lado, Arrangement.spacedBy(10.dp)) {
-            Dato(cuenta("Viendo"), "viendo ahora", colores.secondaryContainer, colores.onSecondaryContainer, Modifier.weight(1f))
-            Dato(cuenta("Pendiente"), "por ver", colores.primaryContainer, colores.onPrimaryContainer, Modifier.weight(1f))
-        }
-        Column(lado, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Apariencia", style = MaterialTheme.typography.titleMediumEmphasized, color = colores.onBackground)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("Blanco", "Negro", "Sistema").forEachIndexed { i, n -> FilterChip(modo == i, { alCambiarTema(i) }, { Text(n) }, shape = CircleShape) }
+    BackHandler(ajustes) { ajustes = false }
+    Box(Modifier.fillMaxSize()) {
+        Column(
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).statusBarsPadding().padding(bottom = 180.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            val lado = Modifier.padding(horizontal = 12.dp)
+            if (ajustes) {
+                Column(lado, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    IconButton({ ajustes = false }) { Dibujo(Icono.ATRAS, colores.onBackground) }
+                    Text("Apariencia", style = MaterialTheme.typography.titleMediumEmphasized, color = colores.onBackground)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf("Blanco", "Negro", "Sistema").forEachIndexed { i, n -> FilterChip(modo == i, { alCambiarTema(i) }, { Text(n) }, shape = CircleShape) }
+                    }
+                    Text("Copia de seguridad", style = MaterialTheme.typography.titleMediumEmphasized, color = colores.onBackground)
+                    Button({ exportar.launch("mita-copia.zip") }, Modifier.fillMaxWidth()) { Text("Exportar") }
+                    OutlinedButton({ importar.launch(arrayOf("application/zip", "application/octet-stream")) }, Modifier.fillMaxWidth()) { Text("Importar") }
+                }
+            } else {
+                Carnet(
+                    nombre, desde, avatar?.let { almacen.foto(it) }, lista.size,
+                    alFoto = { elegirFoto.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                    alNombre = { editando = true },
+                    alAjustes = { ajustes = true },
+                )
+                Dato("$horas h", "horas vistas", colores.primaryContainer, colores.onPrimaryContainer, lado.fillMaxWidth())
+                Row(lado, Arrangement.spacedBy(10.dp)) {
+                    Dato(cuenta("Visto"), "animes vistos", colores.secondaryContainer, colores.onSecondaryContainer, Modifier.weight(1f))
+                    Dato("$capitulos", "episodios", colores.secondaryContainer, colores.onSecondaryContainer, Modifier.weight(1f))
+                }
+                Row(lado, Arrangement.spacedBy(10.dp)) {
+                    Dato(cuenta("Viendo"), "viendo ahora", colores.primaryContainer, colores.onPrimaryContainer, Modifier.weight(1f))
+                    Dato(cuenta("Pendiente"), "por ver", colores.primaryContainer, colores.onPrimaryContainer, Modifier.weight(1f))
+                }
             }
-            Text("Copia de seguridad", style = MaterialTheme.typography.titleMediumEmphasized, color = colores.onBackground)
-            Button({ exportar.launch("mita-copia.zip") }, Modifier.fillMaxWidth(), enabled = lista.isNotEmpty()) { Text("Exportar") }
-            OutlinedButton({ importar.launch(arrayOf("application/zip", "application/octet-stream")) }, Modifier.fillMaxWidth()) { Text("Importar") }
         }
+        if (!ajustes) FloatingActionButton(
+            alAgregar, Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(end = 16.dp, bottom = 84.dp),
+            shape = CircleShape, containerColor = colores.primary,
+        ) { Dibujo(Icono.MAS, colores.onPrimary, 22.dp) }
     }
     if (editando) {
         var texto by remember { mutableStateOf(nombre) }
