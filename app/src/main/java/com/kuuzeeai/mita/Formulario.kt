@@ -51,12 +51,13 @@ fun Formulario(inicial: Anime, existe: Boolean, almacen: Almacen, cerrar: () -> 
                 .onFailure { Toast.makeText(ctx, "No se pudo abrir la imagen", Toast.LENGTH_SHORT).show() }
         }
     }
-    var opciones by remember { mutableStateOf(false) }
+    // "" cerrado, "fondo" o "portada"
+    var opciones by remember { mutableStateOf("") }
     // Fotos que llegaron con la ficha de Jikai
-    val deJikai = remember(a.extra) {
-        runCatching { JSONObject(a.extra).getJSONArray("galeria") }.getOrNull()
-            ?.let { g -> (0 until g.length()).map { g.getString(it) }.filter { it.isNotEmpty() } }.orEmpty()
-    }
+    fun lista(clave: String) = runCatching { JSONObject(a.extra).getJSONArray(clave) }.getOrNull()
+        ?.let { g -> (0 until g.length()).map { g.getString(it) }.filter { it.isNotEmpty() } }.orEmpty()
+    val galeria = remember(a.extra) { lista("galeria") }
+    val portadas = remember(a.extra) { lista("portadas") }
     fun delCelular() = elegirFondo.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
     fun pegar() {
         val texto = ctx.getSystemService(ClipboardManager::class.java).primaryClip?.getItemAt(0)?.text?.toString().orEmpty()
@@ -70,6 +71,8 @@ fun Formulario(inicial: Anime, existe: Boolean, almacen: Almacen, cerrar: () -> 
             bajando = "Descargando imágenes…"
             val (extra, fallos) = withContext(Dispatchers.IO) { bajarImagenes(ficha, almacen) }
             a = a.copy(extra = extra)
+            // Si aún no hay portada, se pone la primera que llegó (se puede cambiar tocándola)
+            if (a.portada.isEmpty()) a = a.copy(portada = lista("portadas").firstOrNull().orEmpty())
             bajando = ""
             if (fallos > 0) Toast.makeText(ctx, "$fallos imágenes no se pudieron descargar", Toast.LENGTH_LONG).show()
         }
@@ -86,7 +89,7 @@ fun Formulario(inicial: Anime, existe: Boolean, almacen: Almacen, cerrar: () -> 
         Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp, 0.dp, 16.dp, 32.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             FilledTonalButton({ pegar() }, Modifier.fillMaxWidth(), enabled = bajando.isEmpty()) { Text(bajando.ifEmpty { "Pegar de Jikai" }) }
             Box(
-                Modifier.align(Alignment.CenterHorizontally).tocable { elegir.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
+                Modifier.align(Alignment.CenterHorizontally).tocable { if (portadas.isEmpty()) elegir.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) else opciones = "portada" }
                     .width(150.dp).aspectRatio(0.68f).clip(MaterialTheme.shapes.extraLarge).background(colores.surfaceContainerHigh),
                 Alignment.Center,
             ) {
@@ -96,7 +99,7 @@ fun Formulario(inicial: Anime, existe: Boolean, almacen: Almacen, cerrar: () -> 
                 } else Foto(a, almacen, Modifier.fillMaxSize())
             }
             Box(
-                Modifier.fillMaxWidth().tocable { if (deJikai.isEmpty()) delCelular() else opciones = true }
+                Modifier.fillMaxWidth().tocable { if (galeria.isEmpty()) delCelular() else opciones = "fondo" }
                     .aspectRatio(16 / 9f).clip(MaterialTheme.shapes.extraLarge).background(colores.surfaceContainerHigh),
                 Alignment.Center,
             ) {
@@ -131,20 +134,30 @@ fun Formulario(inicial: Anime, existe: Boolean, almacen: Almacen, cerrar: () -> 
             if (existe) TextButton({ confirmar = true }, Modifier.align(Alignment.CenterHorizontally)) { Text("Borrar anime", color = Color(0xFFC4284A)) }
         }
     }
-    if (opciones) ModalBottomSheet({ opciones = false }) {
+    if (opciones.isNotEmpty()) ModalBottomSheet({ opciones = "" }) {
+        val esPortada = opciones == "portada"
         Column(
             Modifier.verticalScroll(rememberScrollState()).padding(16.dp, 0.dp, 16.dp, 24.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Text("Foto de atrás", style = MaterialTheme.typography.titleLargeEmphasized)
-            OutlinedButton({ opciones = false; delCelular() }, Modifier.fillMaxWidth()) { Text("Elegir de mi celular") }
-            deJikai.forEach { nombre ->
-                AsyncImage(
-                    almacen.foto(nombre), null,
-                    Modifier.fillMaxWidth().aspectRatio(16 / 9f).clip(MaterialTheme.shapes.large)
-                        .clickable { a = a.copy(fondo = nombre); opciones = false },
-                    contentScale = ContentScale.Crop,
-                )
+            Text(if (esPortada) "Portada" else "Foto de atrás", style = MaterialTheme.typography.titleLargeEmphasized)
+            OutlinedButton({
+                opciones = ""
+                if (esPortada) elegir.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) else delCelular()
+            }, Modifier.fillMaxWidth()) { Text("Elegir de mi celular") }
+            // Las portadas van de a dos por fila; las fotos de atrás, a lo ancho
+            (if (esPortada) portadas else galeria).chunked(if (esPortada) 2 else 1).forEach { fila ->
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    fila.forEach { nombre ->
+                        AsyncImage(
+                            almacen.foto(nombre), null,
+                            Modifier.weight(1f).aspectRatio(if (esPortada) 0.68f else 16 / 9f).clip(MaterialTheme.shapes.large)
+                                .clickable { a = if (esPortada) a.copy(portada = nombre) else a.copy(fondo = nombre); opciones = "" },
+                            contentScale = ContentScale.Crop,
+                        )
+                    }
+                    if (esPortada && fila.size == 1) Spacer(Modifier.weight(1f))
+                }
             }
         }
     }
@@ -174,6 +187,7 @@ private fun bajarImagenes(f: JSONObject, almacen: Almacen): Pair<String, Int> {
     var fallos = 0
     fun bajar(u: String, ancho: Int = 780) = if (u.isEmpty()) "" else runCatching { almacen.bajar(u, ancho) }.getOrElse { fallos++; "" }
     f.optJSONArray("galeria")?.let { g -> for (i in 0 until g.length()) g.put(i, bajar(g.getString(i), 1920)) }
+    f.optJSONArray("portadas")?.let { g -> for (i in 0 until g.length()) g.put(i, bajar(g.getString(i), 1000)) }
     for (clave in listOf("personajes", "reparto")) f.optJSONArray(clave)?.let { l ->
         for (i in 0 until l.length()) l.getJSONObject(i).let { it.put("foto", bajar(it.optString("foto"))) }
     }

@@ -9,3 +9,4 @@ App Android para guardar animes vistos (galería, formulario con portada, buscad
 - 22 dic: foto de atrás permite elegir de la galería traída de Jikai o del celular. Sin probar.
 - 22 dic: personajes/reparto redondos como Jikai; galería TMDB original a 1920 px (animes ya guardados: volver a pegar). Sin probar.
 - 22 dic: foto de atrás más nítida (1920 px, JPEG 93, menos velo). Volver a elegirla en animes ya guardados. Sin probar.
+- 22 dic: portadas traídas de Jikai (elegir una o del celular). Sin probar.
