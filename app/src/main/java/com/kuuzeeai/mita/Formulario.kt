@@ -217,7 +217,7 @@ private fun conFicha(a: Anime, f: JSONObject): Anime {
 }
 
 /** Cambia cada dirección de imagen por el archivo descargado. Devuelve la ficha y cuántas fallaron. */
-private fun bajarImagenes(f: JSONObject, almacen: Almacen): Pair<String, Int> {
+internal fun bajarImagenes(f: JSONObject, almacen: Almacen): Pair<String, Int> {
     var fallos = 0
     fun bajar(u: String, ancho: Int = 780) = if (u.isEmpty()) "" else runCatching { almacen.bajar(u, ancho) }.getOrElse { fallos++; "" }
     f.optJSONArray("galeria")?.let { g -> for (i in 0 until g.length()) g.put(i, bajar(g.getString(i), 1920)) }

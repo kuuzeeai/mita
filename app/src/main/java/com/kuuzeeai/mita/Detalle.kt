@@ -42,7 +42,7 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 
 @Composable
-fun Detalle(a: Anime, almacen: Almacen, volver: () -> Unit, editar: () -> Unit, cambiar: (Anime) -> Unit) {
+fun Detalle(a: Anime, almacen: Almacen, volver: () -> Unit, editar: () -> Unit, cambiar: (Anime) -> Unit, textoGuardar: String = "", guardar: (() -> Unit)? = null) {
     val colores = MaterialTheme.colorScheme
     val scroll = rememberScrollState()
     val latido = remember { Animatable(1f) }
@@ -123,6 +123,9 @@ fun Detalle(a: Anime, almacen: Almacen, volver: () -> Unit, editar: () -> Unit, 
         Row(Modifier.fillMaxWidth().statusBarsPadding().padding(12.dp), Arrangement.spacedBy(10.dp)) {
             BotonRedondo(Icono.ATRAS, alTocar = volver)
             Spacer(Modifier.weight(1f))
+            if (guardar != null) Surface(onClick = guardar, shape = CircleShape, color = Color.Black.copy(alpha = 0.4f), contentColor = Color.White) {
+                Text(textoGuardar, Modifier.padding(20.dp, 10.dp), style = MaterialTheme.typography.titleSmall)
+            } else {
             BotonRedondo(
                 Icono.CORAZON, Modifier.graphicsLayer { scaleX = latido.value; scaleY = latido.value },
                 color = if (a.favorito) Color(0xFFFF5C7A) else Color.White, lleno = a.favorito,
@@ -134,10 +137,11 @@ fun Detalle(a: Anime, almacen: Almacen, volver: () -> Unit, editar: () -> Unit, 
                 }
             }
             BotonRedondo(Icono.LAPIZ, alTocar = editar)
+            }
         }
         grande?.let { nombre ->
             Box(Modifier.fillMaxSize().background(Color.Black).clickable { grande = null }, Alignment.Center) {
-                AsyncImage(almacen.foto(nombre), null, Modifier.fillMaxWidth(), contentScale = ContentScale.FillWidth)
+                AsyncImage(almacen.imagen(nombre), null, Modifier.fillMaxWidth(), contentScale = ContentScale.FillWidth)
             }
         }
     }
@@ -155,7 +159,7 @@ private fun Extras(f: JSONObject, almacen: Almacen, ver: (String) -> Unit) {
         titulo("Galería")
         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             items(galeria) {
-                AsyncImage(almacen.foto(it), null, Modifier.height(140.dp).aspectRatio(16 / 9f).clip(MaterialTheme.shapes.medium).clickable { ver(it) }, contentScale = ContentScale.Crop)
+                AsyncImage(almacen.imagen(it), null, Modifier.height(140.dp).aspectRatio(16 / 9f).clip(MaterialTheme.shapes.medium).clickable { ver(it) }, contentScale = ContentScale.Crop)
             }
         }
     }
@@ -170,7 +174,7 @@ private fun Extras(f: JSONObject, almacen: Almacen, ver: (String) -> Unit) {
                 Column(Modifier.width(92.dp), Arrangement.spacedBy(4.dp), Alignment.CenterHorizontally) {
                     Box(Modifier.size(80.dp).clip(CircleShape).background(colores.surfaceContainerHigh)) {
                         val foto = p.optString("foto")
-                        if (foto.isNotEmpty()) AsyncImage(almacen.foto(foto), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                        if (foto.isNotEmpty()) AsyncImage(almacen.imagen(foto), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                     }
                     listOf(
                         Triple(p.optString("nombre"), MaterialTheme.typography.labelMedium, colores.onBackground),

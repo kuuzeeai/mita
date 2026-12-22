@@ -19,3 +19,4 @@ App Android para guardar animes vistos (galería, formulario con portada, buscad
 - 22 dic: sinopsis con ver más (5 líneas), horas/episodios cuentan Visto+Viendo, filtros estilo Ajustes, teclado al tocar la lupa. Sin probar.
 - 22 dic: películas cuentan 1 (filtro Series/Películas); Inicio con Esta/Próxima temporada (Temporada.kt, AniList, Guardar = Pendiente, sin sinopsis). Sin probar.
 - 22 dic: Guardar trae sinopsis en español de TMDB (secret TMDB_KEY; la clave va dentro del APK). Sin probar.
+- 22 dic: estrenos abren ficha completa (Estreno en Temporada.kt, mismo formato que "Copiar para Mita"); Guardar arriba → formulario de agregar. Sin probar.

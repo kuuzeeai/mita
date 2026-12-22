@@ -52,6 +52,7 @@ fun App(almacen: Almacen) {
     var ajustes by remember { mutableStateOf(false) }
     var tab by remember { mutableIntStateOf(0) }
     var detalle by remember { mutableStateOf<Long?>(null) }
+    var estreno by remember { mutableStateOf<Int?>(null) }
     var editando by remember { mutableStateOf<Anime?>(null) }
     val busqueda = remember { EstadoBusqueda() }
     val alcance = rememberCoroutineScope()
@@ -86,7 +87,7 @@ fun App(almacen: Almacen) {
                 ) { t ->
                     val abrir: (Anime) -> Unit = { detalle = it.id }
                     when (t) {
-                        0 -> Inicio(lista, almacen, abrir, { cambiar(it) }) { tab = 3 }
+                        0 -> Inicio(lista, almacen, abrir, { estreno = it }) { tab = 3 }
                         1 -> Buscar(lista, almacen, busqueda, abrir)
                         2 -> Viendo(lista, almacen, abrir)
                         else -> Perfil(lista, almacen, alAgregar = { nuevo() }, alAjustes = { ajustes = true })
@@ -134,6 +135,8 @@ fun App(almacen: Almacen) {
                 if (a != null) Detalle(a, almacen, { detalle = null }, { editando = a }, { cambiar(it) })
             }
 
+            estreno?.let { id -> Estreno(id, almacen, { estreno = null }, { editando = it }) }
+
             AnimatedVisibility(
                 ajustes,
                 enter = scaleIn(spring(0.8f, 320f), 0.85f) + fadeIn(),
@@ -173,6 +176,7 @@ fun App(almacen: Almacen) {
                             cerrar = { editando = null },
                             guardar = { n ->
                                 if (cambiar(n)) {
+                                    estreno = null
                                     (a.archivos() - n.archivos()).forEach { almacen.foto(it).delete() }
                                     editando = null
                                 }

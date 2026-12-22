@@ -51,7 +51,7 @@ fun Foto(a: Anime, almacen: Almacen, modifier: Modifier, atras: Boolean = false,
     val (x, y) = if (atras) posicion(a.extra, archivo) else 0f to 0f
     Box(modifier.background(Brush.linearGradient(listOf(Color(0xFF5B73E8), Color(0xFFB57BD9)))), Alignment.Center) {
         if (archivo.isEmpty()) Text(a.nombre.take(1).uppercase(), color = Color.White, style = MaterialTheme.typography.displayMedium)
-        else AsyncImage(almacen.foto(archivo), a.nombre, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, alignment = BiasAlignment(x, y), filterQuality = FilterQuality.High)
+        else AsyncImage(almacen.imagen(archivo), a.nombre, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, alignment = BiasAlignment(x, y), filterQuality = FilterQuality.High)
     }
 }
 
@@ -117,7 +117,7 @@ private fun Carrusel(lista: List<Anime>, almacen: Almacen, abrir: (Anime) -> Uni
 }
 
 @Composable
-fun Inicio(lista: List<Anime>, almacen: Almacen, abrir: (Anime) -> Unit, guardar: (Anime) -> Unit, irPerfil: () -> Unit) {
+fun Inicio(lista: List<Anime>, almacen: Almacen, abrir: (Anime) -> Unit, estreno: (Int) -> Unit, irPerfil: () -> Unit) {
     if (lista.isEmpty()) {
         Column(Modifier.fillMaxSize().padding(32.dp), Arrangement.Center, Alignment.CenterHorizontally) {
             Text("Tu colección está vacía", style = MaterialTheme.typography.headlineSmallEmphasized, color = MaterialTheme.colorScheme.onBackground)
@@ -137,8 +137,8 @@ fun Inicio(lista: List<Anime>, almacen: Almacen, abrir: (Anime) -> Unit, guardar
         .map { (g, _) -> g to lista.filter { g in it.listaGeneros() } }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 110.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
         item(key = "carrusel") { Carrusel(destacados, almacen, abrir) }
-        item(key = "temporada0") { Temporada("Esta temporada", 0, lista, almacen, guardar) }
-        item(key = "temporada1") { Temporada("Próxima temporada", 1, lista, almacen, guardar) }
+        item(key = "temporada0") { Temporada("Esta temporada", 0, lista, estreno) }
+        item(key = "temporada1") { Temporada("Próxima temporada", 1, lista, estreno) }
         val visibles = secciones.filter { it.second.isNotEmpty() }
         items(visibles.size, key = { visibles[it].first }) { i ->
             val (nombre, animes) = visibles[i]

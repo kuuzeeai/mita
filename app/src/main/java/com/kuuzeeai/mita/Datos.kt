@@ -88,6 +88,9 @@ class Almacen(private val ctx: Context) {
 
     fun foto(nombre: String) = File(ctx.filesDir, nombre)
 
+    /** Lo que se le pasa a Coil: la dirección si aún no se ha descargado, o el archivo. */
+    fun imagen(nombre: String): Any = if (nombre.startsWith("https://")) nombre else foto(nombre)
+
     private val patronFoto = Regex("p_[0-9]+\\.jpg")
 
     /** Borra portadas que ningún anime usa (formularios cancelados). */

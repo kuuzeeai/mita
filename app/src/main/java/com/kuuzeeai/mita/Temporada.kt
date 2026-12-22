@@ -24,14 +24,177 @@ import org.json.JSONObject
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.core.text.HtmlCompat
 import java.net.URLEncoder
 import java.util.Calendar
 
 private val GENEROS = mapOf(
     "Action" to "Acción", "Adventure" to "Aventura", "Comedy" to "Comedia", "Fantasy" to "Fantasía", "Horror" to "Terror",
-    "Music" to "Música", "Mystery" to "Misterio", "Psychological" to "Psicológico", "Sci-Fi" to "Ciencia ficción",
-    "Slice of Life" to "Recuentos de la vida", "Sports" to "Deportes", "Supernatural" to "Sobrenatural", "Thriller" to "Suspenso",
+    "Mahou Shoujo" to "Chicas mágicas", "Music" to "Música", "Mystery" to "Misterio", "Psychological" to "Psicológico",
+    "Sci-Fi" to "Ciencia ficción", "Slice of Life" to "Vida cotidiana", "Sports" to "Deportes",
+    "Supernatural" to "Sobrenatural", "Thriller" to "Suspenso",
 )
+private val FORMATOS = mapOf("TV" to "Serie", "TV_SHORT" to "Serie corta", "MOVIE" to "Película", "SPECIAL" to "Especial", "OVA" to "OVA", "ONA" to "ONA", "MUSIC" to "Música")
+private val EPOCAS = mapOf("WINTER" to "Invierno", "SPRING" to "Primavera", "SUMMER" to "Verano", "FALL" to "Otoño")
+private val FUENTES = mapOf("MANGA" to "Manga", "LIGHT_NOVEL" to "Novela ligera", "NOVEL" to "Novela", "WEB_NOVEL" to "Novela web",
+    "VISUAL_NOVEL" to "Novela visual", "VIDEO_GAME" to "Videojuego", "ORIGINAL" to "Original", "GAME" to "Juego", "OTHER" to "Otro")
+private val RELACIONES = mapOf("SEQUEL" to "Secuela", "PREQUEL" to "Precuela", "SIDE_STORY" to "Historia paralela", "SPIN_OFF" to "Spin-off",
+    "ALTERNATIVE" to "Alternativa", "PARENT" to "Historia principal", "SUMMARY" to "Resumen", "CHARACTER" to "Personajes")
+private val ROLES = mapOf("MAIN" to "Principal", "SUPPORTING" to "Secundario", "BACKGROUND" to "Fondo")
+
+private fun anilist(consulta: String): JSONObject {
+    val con = URL("https://graphql.anilist.co").openConnection() as HttpURLConnection
+    con.connectTimeout = 10_000
+    con.readTimeout = 15_000
+    con.doOutput = true
+    con.setRequestProperty("Content-Type", "application/json")
+    con.outputStream.use { it.write(JSONObject().put("query", consulta).toString().toByteArray()) }
+    return JSONObject(con.inputStream.use { String(it.readBytes()) }).getJSONObject("data")
+}
+
+private fun tmdb(ruta: String): JSONObject {
+    val con = URL("https://api.themoviedb.org/3/$ruta&api_key=${BuildConfig.TMDB_KEY}").openConnection()
+    con.connectTimeout = 8_000
+    con.readTimeout = 8_000
+    return JSONObject(con.getInputStream().use { String(it.readBytes()) })
+}
+
+private fun JSONArray?.objetos() = if (this == null) emptyList() else List(length()) { getJSONObject(it) }
+private fun JSONObject.texto(c: String) = if (isNull(c)) "" else optString(c)
+
+/** Sinopsis en español, fondos, portadas y reparto de TMDB (como Jikai); null si no hay. */
+private fun extrasTmdb(titulos: List<String>, pelicula: Boolean): JSONObject? {
+    if (BuildConfig.TMDB_KEY.isEmpty()) return null
+    val tipo = if (pelicula) "movie" else "tv"
+    // TMDB guarda la serie, no cada temporada
+    val temporada = Regex("(?i)[ :]+(([0-9]+(st|nd|rd|th) season)|(season [0-9]+)|(part [0-9]+)).*$")
+    for (titulo in titulos.map { it.replace(temporada, "") }.distinct()) {
+        val d = runCatching {
+            val id = tmdb("search/$tipo?language=es-MX&query=" + URLEncoder.encode(titulo, "UTF-8")).getJSONArray("results").objetos()
+                .first { o -> o.getJSONArray("genre_ids").let { g -> (0 until g.length()).any { g.getInt(it) == 16 } } }.getInt("id")
+            tmdb("$tipo/$id?language=es-MX&append_to_response=images,credits&include_image_language=null,en")
+        }.getOrNull()
+        if (d != null) return d
+    }
+    return null
+}
+
+/** Ficha completa de un estreno, con las imágenes todavía en internet. */
+private fun ficha(id: Int): Anime {
+    val m = anilist(
+        "query{Media(id:$id){id format episodes duration season seasonYear source averageScore popularity favourites description bannerImage " +
+            "title{romaji english native} coverImage{extraLarge} startDate{year month day} genres studios(isMain:true){nodes{name}} trailer{id site} " +
+            "relations{edges{relationType node{type title{romaji english}}}} " +
+            "characters(sort:[ROLE,RELEVANCE],perPage:14){edges{role node{name{full} image{large}} voiceActors(language:JAPANESE){name{full}}}}}}",
+    ).getJSONObject("Media")
+    val t = m.getJSONObject("title")
+    val nombre = t.texto("english").ifEmpty { t.texto("romaji") }
+    val pelicula = m.texto("format") == "MOVIE"
+    val tm = extrasTmdb(listOf(t.texto("english"), t.texto("romaji")).filter { it.isNotEmpty() }, pelicula)
+    fun num(c: String) = if (m.isNull(c)) "" else m.getInt(c).toString()
+    fun rutas(c: String, max: Int) = tm?.optJSONObject("images")?.optJSONArray(c).objetos().take(max).map { it.getString("file_path") }
+    val portada = m.getJSONObject("coverImage").getString("extraLarge")
+    val galeria = rutas("backdrops", 10).map { "https://image.tmdb.org/t/p/w780$it" }
+    val estudio = m.getJSONObject("studios").getJSONArray("nodes").optJSONObject(0)?.optString("name").orEmpty()
+    val inicio = m.optJSONObject("startDate")?.takeIf { !it.isNull("year") }?.let {
+        val meses = listOf("ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sept", "oct", "nov", "dic")
+        listOf(it.texto("day"), if (it.isNull("month")) "" else meses[it.getInt("month") - 1], it.texto("year")).filter { p -> p.isNotEmpty() }.joinToString(" ")
+    }.orEmpty()
+    val datos = JSONArray(
+        listOf(
+            "Formato" to (FORMATOS[m.texto("format")] ?: ""),
+            "Episodios" to if (pelicula) "" else num("episodes"),
+            "Duración" to num("duration").let { if (it.isEmpty()) "" else "$it min por episodio" },
+            "Temporada" to (EPOCAS[m.texto("season")]?.let { "$it ${num("seasonYear")}" } ?: ""),
+            "Emisión" to inicio,
+            "Estudio" to estudio,
+            "Fuente" to m.texto("source").let { FUENTES[it] ?: it },
+            "Popularidad" to num("popularity").let { if (it.isEmpty()) "" else "$it usuarios" },
+            "Favoritos" to num("favourites"),
+        ).filter { it.second.isNotEmpty() }.map { JSONArray().put(it.first).put(it.second) },
+    )
+    fun persona(n: String, rol: String, voz: String, foto: String) = JSONObject().put("nombre", n).put("rol", rol).put("voz", voz).put("foto", foto)
+    val personajes = m.optJSONObject("characters")?.optJSONArray("edges").objetos().map { e ->
+        val n = e.getJSONObject("node")
+        val voz = e.optJSONArray("voiceActors").objetos().firstOrNull()?.getJSONObject("name")?.texto("full").orEmpty()
+        persona(n.getJSONObject("name").texto("full"), ROLES[e.texto("role")] ?: "", if (voz.isEmpty()) "" else "CV: $voz", n.optJSONObject("image")?.texto("large").orEmpty())
+    }
+    val reparto = tm?.optJSONObject("credits")?.optJSONArray("cast").objetos().filter { !it.isNull("profile_path") }.take(14)
+        .map { persona(it.texto("name"), it.texto("character"), "", "https://image.tmdb.org/t/p/w185" + it.getString("profile_path")) }
+    val relacionados = m.optJSONObject("relations")?.optJSONArray("edges").objetos()
+        .filter { it.getJSONObject("node").texto("type") == "ANIME" }
+        .map { e ->
+            val r = e.getJSONObject("node").getJSONObject("title")
+            "${r.texto("english").ifEmpty { r.texto("romaji") }} (${RELACIONES[e.texto("relationType")] ?: "Relacionado"})"
+        }
+    val trailer = m.optJSONObject("trailer")?.takeIf { it.texto("site") == "youtube" }?.let { "https://www.youtube.com/watch?v=" + it.texto("id") }.orEmpty()
+    val generos = m.getJSONArray("genres").let { g -> (0 until g.length()).map { GENEROS[g.getString(it)] ?: g.getString(it) } }
+    val extra = JSONObject().put("anilist", id)
+        .put("alt", listOf(t.texto("romaji"), t.texto("native")).filter { it.isNotEmpty() && it != nombre }.joinToString(" · "))
+        .put("datos", datos).put("personajes", JSONArray(personajes)).put("reparto", JSONArray(reparto))
+        .put("relacionados", JSONArray(relacionados)).put("trailer", trailer)
+        .put("portadas", JSONArray(rutas("posters", 8).map { "https://image.tmdb.org/t/p/original$it" } + portada))
+        .put("galeria", JSONArray(galeria))
+    val sinopsis = tm?.texto("overview").orEmpty()
+        .ifBlank { HtmlCompat.fromHtml(m.texto("description"), HtmlCompat.FROM_HTML_MODE_COMPACT).toString().trim() }
+    return Anime(
+        System.currentTimeMillis(), nombre, sinopsis = sinopsis, generos = generos.joinToString(", "), estado = "",
+        nota = if (m.isNull("averageScore")) "" else (m.getInt("averageScore") / 10.0).toString(),
+        anio = num("seasonYear"), estudio = estudio, episodios = num("episodes"), portada = portada,
+        fondo = galeria.firstOrNull() ?: m.texto("bannerImage"), extra = extra.toString(),
+    )
+}
+
+/** Descarga las imágenes para dejar el anime listo en el formulario de agregar. */
+private fun descargar(a: Anime, almacen: Almacen): Anime {
+    val portada = almacen.bajar(a.portada, 1000)
+    val (extra, _) = bajarImagenes(JSONObject(a.extra), almacen)
+    // La foto de atrás es la primera de la galería; si no hay galería, el banner
+    val primera = JSONObject(extra).getJSONArray("galeria").optString(0)
+    val fondo = primera.ifEmpty { if (a.fondo.isEmpty()) "" else runCatching { almacen.bajar(a.fondo, 1920) }.getOrDefault("") }
+    return a.copy(id = System.currentTimeMillis(), estado = "Pendiente", portada = portada, fondo = fondo, extra = extra)
+}
+
+/** Un estreno abierto: igual que un anime agregado, con Guardar donde va el lápiz. */
+@Composable
+fun Estreno(id: Int, almacen: Almacen, volver: () -> Unit, agregar: (Anime) -> Unit) {
+    val ctx = LocalContext.current
+    val alcance = rememberCoroutineScope()
+    var intento by remember { mutableIntStateOf(0) }
+    var guardando by remember { mutableStateOf(false) }
+    val datos by produceState<Result<Anime>?>(null, id, intento) {
+        value = null
+        value = withContext(Dispatchers.IO) { runCatching { ficha(id) } }
+    }
+    BackHandler { volver() }
+    val colores = MaterialTheme.colorScheme
+    val r = datos
+    Box(Modifier.fillMaxSize().background(colores.background).pointerInput(Unit) { detectTapGestures { } }, Alignment.Center) {
+        when {
+            r == null -> LoadingIndicator(Modifier.size(72.dp))
+            r.isFailure -> TextButton({ intento++ }) { Text("No se pudo cargar. Reintentar") }
+            else -> {
+                val a = r.getOrThrow()
+                Detalle(a, almacen, volver, {}, {}, if (guardando) "Guardando…" else "Guardar") {
+                    if (!guardando) {
+                        guardando = true
+                        alcance.launch {
+                            withContext(Dispatchers.IO) { runCatching { descargar(a, almacen) } }
+                                .onSuccess { agregar(it) }
+                                .onFailure { Toast.makeText(ctx, "No se pudo guardar", Toast.LENGTH_SHORT).show() }
+                            guardando = false
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
 
 /** 0 = esta temporada, 1 = la próxima. Se guarda 6 h para no pedir de más. */
 private fun pedir(ctx: Context, salto: Int): List<JSONObject> {
@@ -57,61 +220,17 @@ private fun pedir(ctx: Context, salto: Int): List<JSONObject> {
     }.getOrElse { if (cache.exists()) leer(cache.readText()) else throw it }
 }
 
-private fun JSONObject.titulos() = getJSONObject("title").let { t -> listOf("english", "romaji").map { if (t.isNull(it)) "" else t.getString(it) }.filter { it.isNotEmpty() } }
-
-/** Sinopsis en español desde TMDB, como en Jikai; vacía si no hay clave o no se encuentra. */
-private fun sinopsis(titulos: List<String>, pelicula: Boolean): String {
-    val clave = BuildConfig.TMDB_KEY
-    if (clave.isEmpty()) return ""
-    val tipo = if (pelicula) "movie" else "tv"
-    // TMDB guarda la serie, no cada temporada
-    val temporada = Regex("(?i)[ :]+(([0-9]+(st|nd|rd|th) season)|(season [0-9]+)|(part [0-9]+)).*$")
-    for (titulo in titulos.map { it.replace(temporada, "") }.distinct()) {
-        val texto = runCatching {
-            val con = URL("https://api.themoviedb.org/3/search/$tipo?api_key=$clave&language=es-MX&query=" + URLEncoder.encode(titulo, "UTF-8"))
-                .openConnection()
-            con.connectTimeout = 8_000
-            con.readTimeout = 8_000
-            val r = JSONObject(con.getInputStream().use { String(it.readBytes()) }).getJSONArray("results")
-            (0 until r.length()).map { r.getJSONObject(it) }
-                .first { o -> o.getJSONArray("genre_ids").let { g -> (0 until g.length()).any { g.getInt(it) == 16 } } }
-                .optString("overview")
-        }.getOrDefault("")
-        if (texto.isNotBlank()) return texto
-    }
-    return ""
-}
-
-/** Convierte la ficha de AniList en un Pendiente de la colección. */
-private fun aAnime(m: JSONObject, anio: String, almacen: Almacen): Anime {
-    fun num(c: String) = if (m.isNull(c)) "" else m.getInt(c).toString()
-    val portada = almacen.bajar(m.getJSONObject("coverImage").getString("extraLarge"), 1000)
-    val fondo = if (m.isNull("bannerImage")) "" else runCatching { almacen.bajar(m.getString("bannerImage"), 1920) }.getOrDefault("")
-    val datos = JSONArray()
-    if (m.optString("format") == "MOVIE") datos.put(JSONArray().put("Formato").put("Película"))
-    if (num("duration").isNotEmpty()) datos.put(JSONArray().put("Duración").put("${num("duration")} min por episodio"))
-    val generos = m.getJSONArray("genres").let { g -> (0 until g.length()).joinToString(", ") { GENEROS[g.getString(it)] ?: g.getString(it) } }
-    return Anime(
-        System.currentTimeMillis(), m.titulos().first(), sinopsis = sinopsis(m.titulos(), m.optString("format") == "MOVIE"), generos = generos, estado = "Pendiente", anio = anio,
-        nota = if (m.isNull("averageScore")) "" else (m.getInt("averageScore") / 10.0).toString(),
-        estudio = m.getJSONObject("studios").getJSONArray("nodes").optJSONObject(0)?.optString("name").orEmpty(),
-        episodios = num("episodes"), portada = portada, fondo = fondo,
-        extra = JSONObject().put("anilist", m.getInt("id")).put("datos", datos).toString(),
-    )
-}
+private fun JSONObject.titulos() = getJSONObject("title").let { t -> listOf("english", "romaji").map { t.texto(it) }.filter { it.isNotEmpty() } }
 
 /** Estrenos que aún no están en la colección. */
 @Composable
-fun Temporada(titulo: String, salto: Int, lista: List<Anime>, almacen: Almacen, guardar: (Anime) -> Unit) {
+fun Temporada(titulo: String, salto: Int, lista: List<Anime>, abrir: (Int) -> Unit) {
     val ctx = LocalContext.current
-    val alcance = rememberCoroutineScope()
     var intento by remember { mutableIntStateOf(0) }
-    var guardando by remember { mutableStateOf(setOf<Int>()) }
     val datos by produceState<Result<List<JSONObject>>?>(null, intento) {
         value = null
         value = withContext(Dispatchers.IO) { runCatching { pedir(ctx, salto) } }
     }
-    val alGuardar by rememberUpdatedState(guardar)
     val mios = remember(lista) { lista.map { normalizeForSearch(it.nombre) }.toSet() }
     val ids = remember(lista) { lista.mapNotNull { a -> runCatching { JSONObject(a.extra).getInt("anilist") }.getOrNull() }.toSet() }
     val colores = MaterialTheme.colorScheme
@@ -125,26 +244,13 @@ fun Temporada(titulo: String, salto: Int, lista: List<Anime>, almacen: Almacen, 
                 val nuevos = r.getOrThrow().filter { m -> m.getInt("id") !in ids && m.titulos().none { normalizeForSearch(it) in mios } }
                 items(nuevos, key = { it.getInt("id") }) { m ->
                     val id = m.getInt("id")
-                    Column(Modifier.width(140.dp)) {
+                    Column(Modifier.width(140.dp).tocable { abrir(id) }) {
                         AsyncImage(
                             m.getJSONObject("coverImage").getString("extraLarge"), m.titulos().firstOrNull(),
                             Modifier.fillMaxWidth().aspectRatio(0.66f).clip(MaterialTheme.shapes.large), contentScale = ContentScale.Crop,
                         )
                         Text(m.titulos().firstOrNull().orEmpty(), maxLines = 2, minLines = 2, overflow = TextOverflow.Ellipsis,
                             style = MaterialTheme.typography.labelLarge, color = colores.onBackground)
-                        FilledTonalButton(
-                            {
-                                guardando += id
-                                alcance.launch {
-                                    val anio = (Calendar.getInstance().let { it.get(Calendar.YEAR) + (it.get(Calendar.MONTH) / 3 + salto) / 4 }).toString()
-                                    withContext(Dispatchers.IO) { runCatching { aAnime(m, anio, almacen) } }
-                                        .onSuccess { alGuardar(it) }
-                                        .onFailure { Toast.makeText(ctx, "No se pudo guardar", Toast.LENGTH_SHORT).show() }
-                                    guardando -= id
-                                }
-                            },
-                            Modifier.fillMaxWidth(), enabled = id !in guardando,
-                        ) { Text(if (id in guardando) "Guardando…" else "Guardar") }
                     }
                 }
             }
