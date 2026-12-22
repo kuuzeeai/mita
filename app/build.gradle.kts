@@ -11,6 +11,7 @@ android {
         targetSdk = 36
         versionCode = System.getenv("GITHUB_RUN_NUMBER")?.toInt() ?: 1
         versionName = "1.0"
+        buildConfigField("String", "TMDB_KEY", "\"${System.getenv("TMDB_KEY")?.trim().orEmpty()}\"")
     }
     signingConfigs {
         getByName("debug") {
@@ -34,7 +35,7 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    buildFeatures { compose = true }
+    buildFeatures { compose = true; buildConfig = true }
 }
 dependencies {
     implementation("io.github.kyant0:backdrop:2.0.2")

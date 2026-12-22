@@ -15,6 +15,7 @@ jobs:
         env: { KEY: "${{ secrets.KEYSTORE_B64 }}" }
       - run: gradle assembleRelease
         env:
+          TMDB_KEY: ${{ secrets.TMDB_KEY }}
           KEYSTORE_FILE: ${{ runner.temp }}/mita.p12
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
       - run: |

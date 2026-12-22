@@ -24,6 +24,7 @@ import org.json.JSONObject
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
+import java.net.URLEncoder
 import java.util.Calendar
 
 private val GENEROS = mapOf(
@@ -58,6 +59,29 @@ private fun pedir(ctx: Context, salto: Int): List<JSONObject> {
 
 private fun JSONObject.titulos() = getJSONObject("title").let { t -> listOf("english", "romaji").map { if (t.isNull(it)) "" else t.getString(it) }.filter { it.isNotEmpty() } }
 
+/** Sinopsis en español desde TMDB, como en Jikai; vacía si no hay clave o no se encuentra. */
+private fun sinopsis(titulos: List<String>, pelicula: Boolean): String {
+    val clave = BuildConfig.TMDB_KEY
+    if (clave.isEmpty()) return ""
+    val tipo = if (pelicula) "movie" else "tv"
+    // TMDB guarda la serie, no cada temporada
+    val temporada = Regex("(?i)[ :]+(([0-9]+(st|nd|rd|th) season)|(season [0-9]+)|(part [0-9]+)).*$")
+    for (titulo in titulos.map { it.replace(temporada, "") }.distinct()) {
+        val texto = runCatching {
+            val con = URL("https://api.themoviedb.org/3/search/$tipo?api_key=$clave&language=es-MX&query=" + URLEncoder.encode(titulo, "UTF-8"))
+                .openConnection()
+            con.connectTimeout = 8_000
+            con.readTimeout = 8_000
+            val r = JSONObject(con.getInputStream().use { String(it.readBytes()) }).getJSONArray("results")
+            (0 until r.length()).map { r.getJSONObject(it) }
+                .first { o -> o.getJSONArray("genre_ids").let { g -> (0 until g.length()).any { g.getInt(it) == 16 } } }
+                .optString("overview")
+        }.getOrDefault("")
+        if (texto.isNotBlank()) return texto
+    }
+    return ""
+}
+
 /** Convierte la ficha de AniList en un Pendiente de la colección. */
 private fun aAnime(m: JSONObject, anio: String, almacen: Almacen): Anime {
     fun num(c: String) = if (m.isNull(c)) "" else m.getInt(c).toString()
@@ -68,7 +92,7 @@ private fun aAnime(m: JSONObject, anio: String, almacen: Almacen): Anime {
     if (num("duration").isNotEmpty()) datos.put(JSONArray().put("Duración").put("${num("duration")} min por episodio"))
     val generos = m.getJSONArray("genres").let { g -> (0 until g.length()).joinToString(", ") { GENEROS[g.getString(it)] ?: g.getString(it) } }
     return Anime(
-        System.currentTimeMillis(), m.titulos().first(), generos = generos, estado = "Pendiente", anio = anio,
+        System.currentTimeMillis(), m.titulos().first(), sinopsis = sinopsis(m.titulos(), m.optString("format") == "MOVIE"), generos = generos, estado = "Pendiente", anio = anio,
         nota = if (m.isNull("averageScore")) "" else (m.getInt("averageScore") / 10.0).toString(),
         estudio = m.getJSONObject("studios").getJSONArray("nodes").optJSONObject(0)?.optString("name").orEmpty(),
         episodios = num("episodes"), portada = portada, fondo = fondo,
