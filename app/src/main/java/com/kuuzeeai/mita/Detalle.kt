@@ -30,8 +30,6 @@ fun Detalle(a: Anime, almacen: Almacen, volver: () -> Unit, editar: () -> Unit, 
     val scroll = rememberScrollState()
     val latido = remember { Animatable(1f) }
     val alcance = rememberCoroutineScope()
-    var abierta by remember(a.id) { mutableStateOf(false) }
-    val total = a.episodios.toIntOrNull() ?: 0
 
     // El clickable vacío evita que los toques pasen a la pantalla de atrás
     Box(Modifier.fillMaxSize().background(colores.background).clickable(null, null) {}) {
@@ -45,40 +43,25 @@ fun Detalle(a: Anime, almacen: Almacen, volver: () -> Unit, editar: () -> Unit, 
                 )
             }
             Column(Modifier.background(colores.background).padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf(
-                        if (a.puntos() > 0) "★ ${a.nota}" else "", a.estado, a.anio, a.estudio,
-                        if (a.temporadas.isNotEmpty()) "${a.temporadas} temporadas" else "",
-                        if (total > 0) "$total episodios" else "",
-                    ).filter { it.isNotEmpty() }.forEach { Etiqueta(it) }
-                }
-                if (a.listaGeneros().isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    a.listaGeneros().forEach { Etiqueta(it, true) }
-                }
                 Surface(shape = MaterialTheme.shapes.extraLarge, color = colores.surfaceContainer) {
                     Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text("Progreso", style = MaterialTheme.typography.titleMediumEmphasized)
-                        Text("Capítulo ${a.visto}" + if (total > 0) " de $total" else "", color = colores.onSurfaceVariant)
-                        if (total > 0) {
-                            val avance by animateFloatAsState((a.visto.toFloat() / total).coerceIn(0f, 1f), spring(dampingRatio = 0.6f), label = "avance")
-                            LinearWavyProgressIndicator(progress = { avance }, modifier = Modifier.fillMaxWidth())
-                        }
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedButton({ cambiar(a.copy(visto = a.visto - 1)) }, enabled = a.visto > 0) { Text("−1") }
-                            Button(
-                                {
-                                    val n = a.visto + 1
-                                    cambiar(a.copy(visto = n, estado = if (total > 0 && n >= total) "Visto" else "Viendo"))
-                                },
-                                Modifier.weight(1f), enabled = total == 0 || a.visto < total,
-                            ) { Text("+1 capítulo") }
+                        listOf(
+                            "Estado" to a.estado, "Nota" to if (a.puntos() > 0) "★ ${a.nota}" else "", "Año" to a.anio,
+                            "Estudio" to a.estudio, "Temporadas" to a.temporadas, "Episodios" to a.episodios,
+                        ).filter { it.second.isNotBlank() }.forEach { (nombre, valor) ->
+                            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Text(nombre, Modifier.weight(1f), color = colores.onSurfaceVariant)
+                                Text(valor, color = colores.onSurface, style = MaterialTheme.typography.titleSmall)
+                            }
                         }
                     }
                 }
-                if (a.sinopsis.isNotBlank()) Column(Modifier.animateContentSize().clickable { abierta = !abierta }) {
+                if (a.listaGeneros().isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    a.listaGeneros().forEach { Etiqueta(it) }
+                }
+                if (a.sinopsis.isNotBlank()) Column {
                     Text("Sinopsis", style = MaterialTheme.typography.titleMediumEmphasized, color = colores.onBackground)
-                    Text(a.sinopsis, color = colores.onSurfaceVariant, maxLines = if (abierta) Int.MAX_VALUE else 4, overflow = TextOverflow.Ellipsis)
-                    Text(if (abierta) "Ver menos" else "Ver más", color = colores.primary, style = MaterialTheme.typography.labelLarge)
+                    Text(a.sinopsis, color = colores.onSurfaceVariant)
                 }
                 if (a.notas.isNotBlank()) Column {
                     Text("Mis notas", style = MaterialTheme.typography.titleMediumEmphasized, color = colores.onBackground)
@@ -106,11 +89,10 @@ fun Detalle(a: Anime, almacen: Almacen, volver: () -> Unit, editar: () -> Unit, 
 }
 
 @Composable
-private fun Etiqueta(texto: String, destacada: Boolean = false) {
+private fun Etiqueta(texto: String) {
     val colores = MaterialTheme.colorScheme
     Text(
-        texto,
-        Modifier.clip(CircleShape).background(if (destacada) colores.primaryContainer else colores.surfaceContainerHigh).padding(horizontal = 12.dp, vertical = 6.dp),
-        color = if (destacada) colores.onPrimaryContainer else colores.onSurface, style = MaterialTheme.typography.labelMedium,
+        texto, Modifier.clip(CircleShape).background(colores.primaryContainer).padding(horizontal = 12.dp, vertical = 6.dp),
+        color = colores.onPrimaryContainer, style = MaterialTheme.typography.labelMedium,
     )
 }

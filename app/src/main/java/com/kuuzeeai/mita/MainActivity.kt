@@ -83,11 +83,12 @@ fun App(almacen: Almacen) {
                 ) { t ->
                     val abrir: (Anime) -> Unit = { detalle = it.id }
                     when (t) {
-                        0 -> Inicio(lista, almacen, abrir) { nuevo() }
+                        0 -> Inicio(lista, almacen, abrir) { tab = 3 }
                         1 -> Buscar(lista, almacen, busqueda, abrir)
-                        2 -> Biblioteca(lista, almacen, abrir)
+                        2 -> Viendo(lista, almacen, abrir)
                         else -> Perfil(
-                            lista, modo,
+                            lista, modo, almacen,
+                            alAgregar = { nuevo() },
                             alCambiarTema = { modo = it; prefs.edit().putInt("tema", it).apply() },
                             alExportar = { uri ->
                                 alcance.launch {
@@ -106,17 +107,13 @@ fun App(almacen: Almacen) {
                     }
                 }
             }
-            // Botón agregar: pequeño, de cristal, arriba a la derecha
-            if (tab == 0 || tab == 2) Glass(backdrop, Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(12.dp)) {
-                Box(Modifier.tocable { nuevo() }.size(38.dp), Alignment.Center) { Dibujo(Icono.MAS, tam = 16.dp) }
-            }
             Row(
                 Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 12.dp),
                 Arrangement.spacedBy(10.dp), Alignment.CenterVertically,
             ) {
                 Glass(backdrop, padding = PaddingValues(6.dp)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        listOf(Triple(0, "Inicio", Icono.CASA), Triple(2, "Mi lista", Icono.MARCADOR), Triple(3, "Perfil", Icono.PERSONA))
+                        listOf(Triple(0, "Inicio", Icono.CASA), Triple(2, "Viendo", Icono.MARCADOR), Triple(3, "Perfil", Icono.PERSONA))
                             .forEach { (i, nombre, icono) ->
                                 val activo = tab == i
                                 Row(

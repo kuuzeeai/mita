@@ -111,12 +111,12 @@ class Almacen(private val ctx: Context) {
     }
 
     /** Copia la imagen elegida, reducida a 600 px de ancho, y devuelve el nombre del archivo. */
-    fun importar(uri: Uri): String {
+    fun importar(uri: Uri, prefijo: String = "p"): String {
         val bmp = ImageDecoder.decodeBitmap(ImageDecoder.createSource(ctx.contentResolver, uri)) { d, info, _ ->
             val w = info.size.width
             if (w > 600) d.setTargetSize(600, (info.size.height * 600L / w).toInt().coerceAtLeast(1))
         }
-        val nombre = "p_${System.currentTimeMillis()}.jpg"
+        val nombre = "${prefijo}_${System.currentTimeMillis()}.jpg"
         foto(nombre).outputStream().use { bmp.compress(Bitmap.CompressFormat.JPEG, 85, it) }
         return nombre
     }

@@ -53,8 +53,7 @@ fun Poster(a: Anime, almacen: Almacen, modifier: Modifier, abrir: (Anime) -> Uni
         if (a.favorito) Box(Modifier.align(Alignment.TopStart).padding(8.dp)) { Dibujo(Icono.CORAZON, Color(0xFFFF5C7A), 16.dp, true) }
         Column(Modifier.align(Alignment.BottomStart).padding(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(a.nombre, color = Color.White, style = MaterialTheme.typography.labelLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            val info = if (a.estado == "Viendo") "Cap ${a.visto}" + (if (a.episodios.isNotEmpty()) " / ${a.episodios}" else "") else a.anio.ifEmpty { a.estado }
-            Pill(texto = info)
+            Pill(texto = a.anio.ifEmpty { a.estado })
         }
     }
 }
@@ -111,12 +110,12 @@ private fun Carrusel(lista: List<Anime>, almacen: Almacen, abrir: (Anime) -> Uni
 }
 
 @Composable
-fun Inicio(lista: List<Anime>, almacen: Almacen, abrir: (Anime) -> Unit, nuevo: () -> Unit) {
+fun Inicio(lista: List<Anime>, almacen: Almacen, abrir: (Anime) -> Unit, irPerfil: () -> Unit) {
     if (lista.isEmpty()) {
         Column(Modifier.fillMaxSize().padding(32.dp), Arrangement.Center, Alignment.CenterHorizontally) {
             Text("Tu colección está vacía", style = MaterialTheme.typography.headlineSmallEmphasized, color = MaterialTheme.colorScheme.onBackground)
             Spacer(Modifier.height(16.dp))
-            Button(nuevo) { Text("Agregar mi primer anime") }
+            Button(irPerfil) { Text("Agregar desde Perfil") }
         }
         return
     }
@@ -146,26 +145,24 @@ fun Inicio(lista: List<Anime>, almacen: Almacen, abrir: (Anime) -> Unit, nuevo: 
     }
 }
 
+/** Lo que estoy viendo y lo que quiero ver. */
 @Composable
-fun Biblioteca(lista: List<Anime>, almacen: Almacen, abrir: (Anime) -> Unit) {
-    var estado by rememberSaveable { mutableStateOf("Todos") }
-    val ver = lista.filter { estado == "Todos" || it.estado == estado }.sortedByDescending { it.id }
-    Column(Modifier.fillMaxSize().statusBarsPadding()) {
-        Text("Mi lista", Modifier.padding(16.dp, 14.dp), style = MaterialTheme.typography.headlineMediumEmphasized, color = MaterialTheme.colorScheme.onBackground)
-        LazyRow(contentPadding = PaddingValues(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(listOf("Todos") + ESTADOS) { e ->
-                val n = if (e == "Todos") lista.size else lista.count { it.estado == e }
-                FilterChip(estado == e, { estado = e }, { Text("$e  $n") }, shape = CircleShape)
-            }
+fun Viendo(lista: List<Anime>, almacen: Almacen, abrir: (Anime) -> Unit) {
+    val grupos = listOf("Estoy viendo" to "Viendo", "Por ver" to "Pendiente")
+        .map { (titulo, estado) -> titulo to lista.filter { it.estado == estado }.sortedByDescending { it.id } }
+        .filter { it.second.isNotEmpty() }
+    LazyVerticalGrid(
+        GridCells.Fixed(3), Modifier.fillMaxSize().statusBarsPadding(), contentPadding = PaddingValues(12.dp, 14.dp, 12.dp, 110.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        if (grupos.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) {
+            Text("Marca un anime como Viendo o Pendiente y aparecerá aquí", Modifier.padding(8.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        LazyVerticalGrid(
-            GridCells.Fixed(3), Modifier.fillMaxSize(), contentPadding = PaddingValues(12.dp, 10.dp, 12.dp, 110.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            if (ver.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) {
-                Text("Nada por aquí todavía", Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        grupos.forEach { (titulo, animes) ->
+            item(key = titulo, span = { GridItemSpan(maxLineSpan) }) {
+                Text(titulo, style = MaterialTheme.typography.headlineSmallEmphasized, color = MaterialTheme.colorScheme.onBackground)
             }
-            items(ver, key = { it.id }) { Poster(it, almacen, Modifier.animateItem().fillMaxWidth(), abrir) }
+            items(animes, key = { it.id }) { Poster(it, almacen, Modifier.animateItem().fillMaxWidth(), abrir) }
         }
     }
 }

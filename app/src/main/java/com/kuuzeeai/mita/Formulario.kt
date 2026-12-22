@@ -80,12 +80,7 @@ fun Formulario(inicial: Anime, existe: Boolean, almacen: Almacen, cerrar: () -> 
                 Entrada(a.anio, "Año", Modifier.weight(1f), numero = true) { a = a.copy(anio = it) }
                 Entrada(a.temporadas, "Temporadas", Modifier.weight(1f), numero = true) { a = a.copy(temporadas = it) }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Entrada(a.episodios, "Episodios", Modifier.weight(1f), numero = true) { a = a.copy(episodios = it) }
-                Entrada(if (a.visto == 0) "" else a.visto.toString(), "Vistos", Modifier.weight(1f), numero = true) {
-                    a = a.copy(visto = it.filter(Char::isDigit).take(5).toIntOrNull() ?: 0)
-                }
-            }
+            Entrada(a.episodios, "Episodios", numero = true) { a = a.copy(episodios = it) }
             Entrada(a.notas, "Notas personales", lineas = 2) { a = a.copy(notas = it) }
             if (existe) TextButton({ confirmar = true }, Modifier.align(Alignment.CenterHorizontally)) { Text("Borrar anime", color = Color(0xFFC4284A)) }
         }
