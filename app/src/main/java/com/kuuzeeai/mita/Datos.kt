@@ -26,6 +26,14 @@ data class Anime(
     /** Todas las imágenes guardadas que usa este anime. */
     fun archivos() = (listOf(portada, fondo) + Regex("p_[0-9]+\\.jpg").findAll(extra).map { it.value }).filter { it.isNotEmpty() }.toSet()
 
+    fun esPelicula() = runCatching {
+        val d = JSONObject(extra).getJSONArray("datos")
+        (0 until d.length()).map { d.getJSONArray(it) }.any { it.getString(0) == "Formato" && it.getString(1) == "Película" }
+    }.getOrDefault(false)
+
+    /** Una película cuenta como uno, aunque la ficha traiga los episodios de la serie. */
+    fun capitulos() = if (esPelicula()) 1 else episodios.toIntOrNull() ?: 0
+
     fun listaGeneros() = generos.split(',').map { it.trim() }.filter { it.isNotEmpty() }
 }
 

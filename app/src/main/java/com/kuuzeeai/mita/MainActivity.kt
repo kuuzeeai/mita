@@ -86,7 +86,7 @@ fun App(almacen: Almacen) {
                 ) { t ->
                     val abrir: (Anime) -> Unit = { detalle = it.id }
                     when (t) {
-                        0 -> Inicio(lista, almacen, abrir) { tab = 3 }
+                        0 -> Inicio(lista, almacen, abrir, { cambiar(it) }) { tab = 3 }
                         1 -> Buscar(lista, almacen, busqueda, abrir)
                         2 -> Viendo(lista, almacen, abrir)
                         else -> Perfil(lista, almacen, alAgregar = { nuevo() }, alAjustes = { ajustes = true })

@@ -117,7 +117,7 @@ private fun Carrusel(lista: List<Anime>, almacen: Almacen, abrir: (Anime) -> Uni
 }
 
 @Composable
-fun Inicio(lista: List<Anime>, almacen: Almacen, abrir: (Anime) -> Unit, irPerfil: () -> Unit) {
+fun Inicio(lista: List<Anime>, almacen: Almacen, abrir: (Anime) -> Unit, guardar: (Anime) -> Unit, irPerfil: () -> Unit) {
     if (lista.isEmpty()) {
         Column(Modifier.fillMaxSize().padding(32.dp), Arrangement.Center, Alignment.CenterHorizontally) {
             Text("Tu colección está vacía", style = MaterialTheme.typography.headlineSmallEmphasized, color = MaterialTheme.colorScheme.onBackground)
@@ -137,6 +137,8 @@ fun Inicio(lista: List<Anime>, almacen: Almacen, abrir: (Anime) -> Unit, irPerfi
         .map { (g, _) -> g to lista.filter { g in it.listaGeneros() } }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 110.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
         item(key = "carrusel") { Carrusel(destacados, almacen, abrir) }
+        item(key = "temporada0") { Temporada("Esta temporada", 0, lista, almacen, guardar) }
+        item(key = "temporada1") { Temporada("Próxima temporada", 1, lista, almacen, guardar) }
         val visibles = secciones.filter { it.second.isNotEmpty() }
         items(visibles.size, key = { visibles[it].first }) { i ->
             val (nombre, animes) = visibles[i]

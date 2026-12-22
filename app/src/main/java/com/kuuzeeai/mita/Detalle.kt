@@ -89,7 +89,7 @@ fun Detalle(a: Anime, almacen: Almacen, volver: () -> Unit, editar: () -> Unit, 
                     Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         listOf(
                             "Estado" to a.estado, "Nota" to if (a.puntos() > 0) "★ ${a.nota}" else "", "Año" to a.anio,
-                            "Estudio" to a.estudio, "Temporadas" to a.temporadas, "Episodios" to a.episodios,
+                            "Estudio" to a.estudio, "Temporadas" to a.temporadas, "Episodios" to (if (a.esPelicula()) "" else a.episodios), "Formato" to (if (a.esPelicula()) "Película" else ""),
                         ).filter { it.second.isNotBlank() }.forEach { (nombre, valor) ->
                             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                 Text(nombre, Modifier.weight(1f), color = colores.onSurfaceVariant)

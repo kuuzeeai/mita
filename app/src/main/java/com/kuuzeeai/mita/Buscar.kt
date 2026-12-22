@@ -40,19 +40,21 @@ class EstadoBusqueda {
     var generos by mutableStateOf(setOf<String>())
     var anios by mutableStateOf(setOf<String>())
     var estudios by mutableStateOf(setOf<String>())
+    var formatos by mutableStateOf(setOf<String>())
     var soloFavoritos by mutableStateOf(false)
     var teclado by mutableIntStateOf(0)
-    val activos get() = estados.size + generos.size + anios.size + estudios.size + if (soloFavoritos) 1 else 0
+    val activos get() = estados.size + generos.size + anios.size + estudios.size + formatos.size + if (soloFavoritos) 1 else 0
 
     fun limpiar() {
-        estados = emptySet(); generos = emptySet(); anios = emptySet(); estudios = emptySet()
+        estados = emptySet(); generos = emptySet(); anios = emptySet(); estudios = emptySet(); formatos = emptySet()
         soloFavoritos = false; orden = "Recientes"
     }
 
     fun pasa(a: Anime) = (estados.isEmpty() || a.estado in estados) &&
         (generos.isEmpty() || a.listaGeneros().any { it in generos }) &&
         (anios.isEmpty() || a.anio in anios) && (estudios.isEmpty() || a.estudio.trim() in estudios) &&
-        (!soloFavoritos || a.favorito)
+        (!soloFavoritos || a.favorito) &&
+        (formatos.isEmpty() || (if (a.esPelicula()) "Películas" else "Series") in formatos)
 }
 
 private fun ordenar(l: List<Anime>, orden: String) = when (orden) {
@@ -139,6 +141,7 @@ fun Buscar(lista: List<Anime>, almacen: Almacen, e: EstadoBusqueda, abrir: (Anim
         Column(Modifier.fondoVivo().verticalScroll(rememberScrollState()).padding(16.dp, 0.dp, 16.dp, 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("Filtros", Modifier.padding(start = 8.dp), style = MaterialTheme.typography.headlineMedium, color = colores.onBackground)
             Grupo("Ordenar", ORDENES, setOf(e.orden)) { e.orden = it }
+            Grupo("Formato", listOf("Series", "Películas"), e.formatos) { e.formatos = alternar(e.formatos, it) }
             Grupo("Estado", ESTADOS, e.estados) { e.estados = alternar(e.estados, it) }
             Grupo("Géneros", lista.flatMap { it.listaGeneros() }.distinct().sorted(), e.generos) { e.generos = alternar(e.generos, it) }
             Grupo("Año", lista.map { it.anio }.filter { it.isNotEmpty() }.distinct().sortedDescending(), e.anios) { e.anios = alternar(e.anios, it) }

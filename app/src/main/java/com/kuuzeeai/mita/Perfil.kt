@@ -194,8 +194,8 @@ fun Perfil(
         }
     }
     val contados = lista.filter { it.estado == "Visto" || it.estado == "Viendo" }
-    val capitulos = contados.sumOf { it.episodios.toIntOrNull() ?: 0 }
-    val horas = contados.sumOf { (it.episodios.toIntOrNull() ?: 0) * minutos(it) } / 60
+    val capitulos = contados.sumOf { it.capitulos() }
+    val horas = contados.sumOf { it.capitulos() * minutos(it) } / 60
     fun cuenta(e: String) = lista.count { it.estado == e }.toString()
 
     Box(Modifier.fillMaxSize()) {

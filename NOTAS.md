@@ -17,3 +17,4 @@ App Android para guardar animes vistos (galería, formulario con portada, buscad
 - 22 dic: Ajustes estilo Gallery (Ajustes.kt): copia, apariencia (tema, color), portadas/fondos (columnas, nota, rotación, carrusel), reportar error. Sin probar.
 - 22 dic: temas (4) y 8 paletas de Gallery (Temas.kt), fondo vivo con colores de portadas, miniaturas en ajustes; Información sin repetidos y Emisión corta. Sin compilar ni probar.
 - 22 dic: sinopsis con ver más (5 líneas), horas/episodios cuentan Visto+Viendo, filtros estilo Ajustes, teclado al tocar la lupa. Sin probar.
+- 22 dic: películas cuentan 1 (filtro Series/Películas); Inicio con Esta/Próxima temporada (Temporada.kt, AniList, Guardar = Pendiente, sin sinopsis). Sin probar.
