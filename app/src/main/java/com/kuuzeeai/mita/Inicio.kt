@@ -25,6 +25,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
@@ -40,7 +41,7 @@ fun Foto(a: Anime, almacen: Almacen, modifier: Modifier, atras: Boolean = false)
     val archivo = if (atras && a.fondo.isNotEmpty()) a.fondo else a.portada
     Box(modifier.background(Brush.linearGradient(listOf(Color(0xFF5B73E8), Color(0xFFB57BD9)))), Alignment.Center) {
         if (archivo.isEmpty()) Text(a.nombre.take(1).uppercase(), color = Color.White, style = MaterialTheme.typography.displayMedium)
-        else AsyncImage(almacen.foto(archivo), a.nombre, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+        else AsyncImage(almacen.foto(archivo), a.nombre, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, filterQuality = FilterQuality.High)
     }
 }
 
@@ -87,7 +88,7 @@ private fun Carrusel(lista: List<Anime>, almacen: Almacen, abrir: (Anime) -> Uni
                     translationX = ((pager.currentPage - pagina) + pager.currentPageOffsetFraction) * size.width * 0.4f
                 }, atras = true)
                 Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
-                    0f to colores.background.copy(alpha = 0.75f), 0.18f to Color.Transparent, 0.5f to Color.Transparent, 1f to colores.background,
+                    0f to colores.background.copy(alpha = 0.4f), 0.12f to Color.Transparent, 0.65f to Color.Transparent, 1f to colores.background,
                 )))
                 Row(Modifier.align(Alignment.BottomStart).padding(12.dp, 0.dp, 12.dp, 18.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Foto(a, almacen, Modifier.width(112.dp).aspectRatio(0.68f).clip(MaterialTheme.shapes.large))

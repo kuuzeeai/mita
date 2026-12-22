@@ -49,7 +49,7 @@ fun Detalle(a: Anime, almacen: Almacen, volver: () -> Unit, editar: () -> Unit, 
         Column(Modifier.fillMaxSize().verticalScroll(scroll).navigationBarsPadding()) {
             Box(Modifier.fillMaxWidth().height(440.dp)) {
                 Foto(a, almacen, Modifier.fillMaxWidth().height(360.dp).graphicsLayer { translationY = scroll.value * 0.5f }, atras = true)
-                Box(Modifier.fillMaxWidth().height(360.dp).background(Brush.verticalGradient(0.45f to Color.Transparent, 1f to colores.background)))
+                Box(Modifier.fillMaxWidth().height(360.dp).background(Brush.verticalGradient(0.7f to Color.Transparent, 1f to colores.background)))
                 Row(Modifier.align(Alignment.BottomStart).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                     Foto(a, almacen, Modifier.width(130.dp).aspectRatio(0.68f).clip(MaterialTheme.shapes.large))
                     Column(Modifier.weight(1f).align(Alignment.Bottom)) {

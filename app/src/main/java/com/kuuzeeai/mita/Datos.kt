@@ -138,7 +138,7 @@ class Almacen(private val ctx: Context) {
             if (w > ancho) d.setTargetSize(ancho, (info.size.height * ancho.toLong() / w).toInt().coerceAtLeast(1))
         }
         val nombre = "${prefijo}_${System.nanoTime()}.jpg"
-        foto(nombre).outputStream().use { bmp.compress(Bitmap.CompressFormat.JPEG, 85, it) }
+        foto(nombre).outputStream().use { bmp.compress(Bitmap.CompressFormat.JPEG, 93, it) }
         return nombre
     }
 }

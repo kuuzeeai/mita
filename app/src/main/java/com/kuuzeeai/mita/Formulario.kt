@@ -46,7 +46,7 @@ fun Formulario(inicial: Anime, existe: Boolean, almacen: Almacen, cerrar: () -> 
     var bajando by remember { mutableStateOf("") }
     val elegirFondo = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) alcance.launch {
-            runCatching { withContext(Dispatchers.IO) { almacen.importar(uri, ancho = 1280) } }
+            runCatching { withContext(Dispatchers.IO) { almacen.importar(uri, ancho = 1920) } }
                 .onSuccess { a = a.copy(fondo = it) }
                 .onFailure { Toast.makeText(ctx, "No se pudo abrir la imagen", Toast.LENGTH_SHORT).show() }
         }
