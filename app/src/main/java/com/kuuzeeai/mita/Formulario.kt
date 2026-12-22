@@ -177,12 +177,15 @@ fun Formulario(inicial: Anime, existe: Boolean, almacen: Almacen, cerrar: () -> 
             (if (esPortada) portadas else galeria).chunked(if (esPortada) 2 else 1).forEach { fila ->
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     fila.forEach { nombre ->
+                        Box(Modifier.weight(1f)) {
                         AsyncImage(
                             almacen.foto(nombre), null,
-                            Modifier.weight(1f).aspectRatio(if (esPortada) 0.68f else 16 / 9f).clip(MaterialTheme.shapes.large)
+                            Modifier.fillMaxWidth().aspectRatio(if (esPortada) 0.68f else 16 / 9f).clip(MaterialTheme.shapes.large)
                                 .clickable { a = if (esPortada) a.copy(portada = nombre) else a.copy(fondo = nombre); opciones = "" },
                             contentScale = ContentScale.Crop,
                         )
+                        Pill(Modifier.align(Alignment.BottomStart).padding(8.dp), remember(nombre) { etiqueta(a.extra, nombre, esPortada, almacen) })
+                        }
                     }
                     if (esPortada && fila.size == 1) Spacer(Modifier.weight(1f))
                 }
@@ -195,6 +198,14 @@ fun Formulario(inicial: Anime, existe: Boolean, almacen: Almacen, cerrar: () -> 
         dismissButton = { TextButton({ confirmar = false }) { Text("Cancelar") } },
         title = { Text("¿Borrar ${inicial.nombre}?") },
     )
+}
+
+/** "TMDB · 1000 px". Las fotos de atrás siempre son de TMDB. */
+private fun etiqueta(extra: String, archivo: String, esPortada: Boolean, almacen: Almacen): String {
+    val fuente = if (!esPortada) "TMDB" else runCatching { JSONObject(extra).getJSONObject("fuentes").getString(archivo) }.getOrDefault("")
+    val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    BitmapFactory.decodeFile(almacen.foto(archivo).path, o)
+    return listOf(fuente, if (o.outWidth > 0) "${o.outWidth} px" else "").filter { it.isNotEmpty() }.joinToString(" · ")
 }
 
 private fun conPosicion(extra: String, archivo: String, x: Float, y: Float): String {
@@ -222,7 +233,17 @@ internal fun bajarImagenes(f: JSONObject, almacen: Almacen): Pair<String, Int> {
     var fallos = 0
     fun bajar(u: String, ancho: Int = 780) = if (u.isEmpty()) "" else runCatching { almacen.bajar(u, ancho) }.getOrElse { fallos++; "" }
     f.optJSONArray("galeria")?.let { g -> for (i in 0 until g.length()) g.put(i, bajar(g.getString(i), 1920)) }
-    f.optJSONArray("portadas")?.let { g -> for (i in 0 until g.length()) g.put(i, bajar(g.getString(i), 1000)) }
+    f.optJSONArray("portadas")?.let { g ->
+        // Se anota de dónde salió cada una antes de cambiar la dirección por el archivo
+        val fuentes = JSONObject()
+        for (i in 0 until g.length()) {
+            val u = g.getString(i)
+            val archivo = bajar(u, 1000)
+            g.put(i, archivo)
+            if (archivo.isNotEmpty()) fuentes.put(archivo, if ("tmdb.org" in u) "TMDB" else "AniList")
+        }
+        f.put("fuentes", fuentes)
+    }
     for (clave in listOf("personajes", "reparto")) f.optJSONArray(clave)?.let { l ->
         for (i in 0 until l.length()) l.getJSONObject(i).let { it.put("foto", bajar(it.optString("foto"))) }
     }

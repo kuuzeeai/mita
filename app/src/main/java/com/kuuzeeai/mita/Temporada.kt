@@ -364,6 +364,7 @@ private fun actualizar(a: Anime, almacen: Almacen): Anime {
     for (c in listOf("galeria", "portadas", "personajes", "reparto", "relacionados")) {
         if (recibido.getJSONArray(c).length() > 0) extra.put(c, recibido.getJSONArray(c))
     }
+    recibido.optJSONObject("fuentes")?.let { extra.put("fuentes", it) }
     if (!extra.has("datos")) extra.put("datos", recibido.getJSONArray("datos"))
     if (!extra.has("trailer")) extra.put("trailer", recibido.optString("trailer"))
     extra.put("anilist", id).put("ids", JSONArray(temporadas.map { it.getInt("id") }))
