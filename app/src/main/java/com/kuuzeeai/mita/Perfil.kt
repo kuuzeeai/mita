@@ -175,7 +175,8 @@ private fun Dato(valor: String, nombre: String, color: Color, tinta: Color, modi
 @Composable
 fun Perfil(
     lista: List<Anime>, almacen: Almacen, alAgregar: () -> Unit, alAjustes: () -> Unit,
-, abrir: (Anime) -> Unit, atrasLibre: Boolean) {
+    abrir: (Anime) -> Unit, atrasLibre: Boolean,
+) {
     val ctx = LocalContext.current
     val colores = MaterialTheme.colorScheme
     val alcance = rememberCoroutineScope()
