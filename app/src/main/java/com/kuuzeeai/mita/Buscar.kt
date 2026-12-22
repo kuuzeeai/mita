@@ -66,7 +66,7 @@ private fun ordenar(l: List<Anime>, orden: String) = when (orden) {
 }
 
 @Composable
-fun Buscar(lista: List<Anime>, almacen: Almacen, e: EstadoBusqueda, abrir: (Anime) -> Unit) {
+fun Buscar(lista: List<Anime>, almacen: Almacen, e: EstadoBusqueda, abrir: (Anime) -> Unit, abrirRed: (Int) -> Unit) {
     val foco = LocalFocusManager.current
     var hoja by remember { mutableStateOf(false) }
     val campo = remember { FocusRequester() }
@@ -83,6 +83,8 @@ fun Buscar(lista: List<Anime>, almacen: Almacen, e: EstadoBusqueda, abrir: (Anim
     val resultado = if (e.texto.isBlank()) SearchResult(ordenar(grupo.map { it.anime }, e.orden), true, 1f)
     else searchAnimes(grupo, e.texto)
     val colores = MaterialTheme.colorScheme
+    val consulta = e.texto.trim()
+    val red = buscarAniList(consulta)
 
     LazyVerticalGrid(
         GridCells.Fixed(Opc.columnas), Modifier.fillMaxSize().statusBarsPadding().imePadding(), state = rejilla,
@@ -135,6 +137,7 @@ fun Buscar(lista: List<Anime>, almacen: Almacen, e: EstadoBusqueda, abrir: (Anim
             )
         }
         items(resultado.animes, key = { it.id }) { Poster(it, almacen, Modifier.animateItem().fillMaxWidth(), abrir) }
+        if (consulta.length >= 3) enRed(red, lista) { foco.clearFocus(); abrirRed(it) }
     }
 
     if (hoja) ModalBottomSheet({ hoja = false }, containerColor = colores.background) {

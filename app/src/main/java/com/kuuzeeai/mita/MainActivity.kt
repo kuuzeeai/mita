@@ -88,7 +88,7 @@ fun App(almacen: Almacen) {
                     val abrir: (Anime) -> Unit = { detalle = it.id }
                     when (t) {
                         0 -> Inicio(lista, almacen, abrir, { estreno = it }) { tab = 3 }
-                        1 -> Buscar(lista, almacen, busqueda, abrir)
+                        1 -> Buscar(lista, almacen, busqueda, abrir) { estreno = it }
                         2 -> Viendo(lista, almacen, abrir)
                         else -> Perfil(lista, almacen, alAgregar = { nuevo() }, alAjustes = { ajustes = true })
                     }
@@ -135,7 +135,7 @@ fun App(almacen: Almacen) {
                 if (a != null) Detalle(a, almacen, { detalle = null }, { editando = a }, { cambiar(it) })
             }
 
-            estreno?.let { id -> Estreno(id, almacen, { estreno = null }, { editando = it }) }
+            estreno?.let { id -> Estreno(id, almacen, { estreno = null }, { editando = if (tab == 1) it.copy(estado = "Visto") else it }) }
 
             AnimatedVisibility(
                 ajustes,

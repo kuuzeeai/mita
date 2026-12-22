@@ -24,6 +24,10 @@ import org.json.JSONObject
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
+import kotlinx.coroutines.delay
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -47,13 +51,13 @@ private val RELACIONES = mapOf("SEQUEL" to "Secuela", "PREQUEL" to "Precuela", "
     "ALTERNATIVE" to "Alternativa", "PARENT" to "Historia principal", "SUMMARY" to "Resumen", "CHARACTER" to "Personajes")
 private val ROLES = mapOf("MAIN" to "Principal", "SUPPORTING" to "Secundario", "BACKGROUND" to "Fondo")
 
-private fun anilist(consulta: String): JSONObject {
+private fun anilist(consulta: String, variables: JSONObject = JSONObject()): JSONObject {
     val con = URL("https://graphql.anilist.co").openConnection() as HttpURLConnection
     con.connectTimeout = 10_000
     con.readTimeout = 15_000
     con.doOutput = true
     con.setRequestProperty("Content-Type", "application/json")
-    con.outputStream.use { it.write(JSONObject().put("query", consulta).toString().toByteArray()) }
+    con.outputStream.use { it.write(JSONObject().put("query", consulta).put("variables", variables).toString().toByteArray()) }
     return JSONObject(con.inputStream.use { String(it.readBytes()) }).getJSONObject("data")
 }
 
@@ -256,4 +260,60 @@ fun Temporada(titulo: String, salto: Int, lista: List<Anime>, abrir: (Int) -> Un
             }
         }
     }
+}
+
+private fun porNombre(texto: String) = anilist(
+    "query(\$s:String){Page(perPage:18){media(search:\$s,type:ANIME,isAdult:false,sort:SEARCH_MATCH){id title{romaji english} coverImage{extraLarge}}}}",
+    JSONObject().put("s", texto),
+).getJSONObject("Page").getJSONArray("media").objetos()
+
+/** Busca en AniList; si no sale nada (nombre en español), TMDB da el nombre en inglés. */
+private fun buscarEnRed(texto: String): List<JSONObject> {
+    val directos = porNombre(texto)
+    if (directos.isNotEmpty() || BuildConfig.TMDB_KEY.isEmpty()) return directos
+    for (tipo in listOf("tv", "movie")) {
+        val hallado = tmdb("search/$tipo?language=en-US&query=" + URLEncoder.encode(texto, "UTF-8")).getJSONArray("results").objetos()
+            .firstOrNull { o -> o.getJSONArray("genre_ids").let { g -> (0 until g.length()).any { g.getInt(it) == 16 } } } ?: continue
+        return porNombre(hallado.texto("name").ifEmpty { hallado.texto("title") })
+    }
+    return emptyList()
+}
+
+/** Resultados de internet que aún no están en la colección, debajo de los propios. */
+fun LazyGridScope.enRed(estado: Result<List<JSONObject>>?, lista: List<Anime>, abrir: (Int) -> Unit) {
+    val mios = lista.map { normalizeForSearch(it.nombre) }.toSet()
+    val ids = lista.mapNotNull { a -> runCatching { JSONObject(a.extra).getInt("anilist") }.getOrNull() }.toSet()
+    val nuevos = estado?.getOrNull()?.filter { m -> m.getInt("id") !in ids && m.titulos().none { normalizeForSearch(it) in mios } }
+    item(key = "red", span = { GridItemSpan(maxLineSpan) }) {
+        Text(
+            when {
+                estado == null -> "Buscando en AniList…"
+                estado.isFailure -> "No se pudo buscar en AniList"
+                nuevos.isNullOrEmpty() -> "Nada nuevo en AniList"
+                else -> "Agregar desde AniList"
+            },
+            Modifier.padding(8.dp, 12.dp), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onBackground,
+        )
+    }
+    items(nuevos.orEmpty(), key = { "red${it.getInt("id")}" }) { m ->
+        Column(Modifier.tocable { abrir(m.getInt("id")) }) {
+            AsyncImage(
+                m.getJSONObject("coverImage").getString("extraLarge"), m.titulos().firstOrNull(),
+                Modifier.fillMaxWidth().aspectRatio(0.66f).clip(MaterialTheme.shapes.large), contentScale = ContentScale.Crop,
+            )
+            Text(m.titulos().firstOrNull().orEmpty(), maxLines = 2, minLines = 2, overflow = TextOverflow.Ellipsis,
+                style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onBackground)
+        }
+    }
+}
+
+/** Espera a que dejes de escribir antes de pedir. */
+@Composable
+fun buscarAniList(texto: String): Result<List<JSONObject>>? {
+    val estado by produceState<Pair<String, Result<List<JSONObject>>>?>(null, texto) {
+        if (texto.length < 3) return@produceState
+        delay(600)
+        value = texto to withContext(Dispatchers.IO) { runCatching { buscarEnRed(texto) } }
+    }
+    return estado?.takeIf { it.first == texto }?.second
 }
