@@ -95,6 +95,7 @@ fun Formulario(inicial: Anime, existe: Boolean, almacen: Almacen, cerrar: () -> 
         }
         Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp, 0.dp, 16.dp, 32.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             FilledTonalButton({ pegar() }, Modifier.fillMaxWidth(), enabled = bajando.isEmpty()) { Text(bajando.ifEmpty { "Pegar de Jikai" }) }
+            if (existe) BotonActualizar(a, almacen) { a = it }
             Box(
                 Modifier.align(Alignment.CenterHorizontally).tocable { if (portadas.isEmpty()) elegir.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) else opciones = "portada" }
                     .width(150.dp).aspectRatio(0.68f).clip(MaterialTheme.shapes.extraLarge).background(colores.surfaceContainerHigh),

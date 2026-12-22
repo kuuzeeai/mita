@@ -70,6 +70,8 @@ fun App(almacen: Almacen) {
     fun cambiar(a: Anime) = persistir(lista.filter { it.id != a.id } + a)
     fun nuevo() { editando = Anime(System.currentTimeMillis(), "") }
 
+    EnVivo({ lista }) { cambiar(it) }
+
     Tema(oscuro, Opc.paleta, modo == 1 || (modo == 2 && oscuro)) {
         ColoresFondo(lista, almacen)
         val colores = MaterialTheme.colorScheme

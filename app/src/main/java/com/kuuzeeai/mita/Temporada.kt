@@ -24,6 +24,9 @@ import org.json.JSONObject
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import kotlinx.coroutines.delay
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.GridItemSpan
@@ -326,7 +329,7 @@ private fun cadena(id: Int): List<JSONObject> {
     var vueltas = 0
     while (faltan.isNotEmpty() && vueltas++ < 8) {
         anilist(
-            "query(\$i:[Int]){Page(perPage:50){media(id_in:\$i){id format status episodes nextAiringEpisode{episode} coverImage{extraLarge} " +
+            "query(\$i:[Int]){Page(perPage:50){media(id_in:\$i){id format status episodes nextAiringEpisode{episode airingAt} coverImage{extraLarge} " +
                 "title{romaji english} startDate{year month} relations{edges{relationType node{id format}}}}}}",
             JSONObject().put("i", JSONArray(faltan.take(50))),
         ).getJSONObject("Page").getJSONArray("media").objetos().forEach { vistas[it.getInt("id")] = it }
@@ -361,19 +364,8 @@ private fun actualizar(a: Anime, almacen: Almacen): Anime {
     if (!extra.has("trailer")) extra.put("trailer", recibido.optString("trailer"))
     extra.put("anilist", id).put("ids", JSONArray(temporadas.map { it.getInt("id") }))
 
-    val total = temporadas.sumOf { m ->
-        if (!m.isNull("episodes")) m.getInt("episodes")
-        else ((m.optJSONObject("nextAiringEpisode")?.optInt("episode") ?: 1) - 1).coerceAtLeast(0)
-    }
-    val numero = temporadas.count { m -> m.titulos().none { Regex("(?i)part [2-9]|cour [2-9]").containsMatchIn(it) } }
-    // Nunca se baja la cuenta que ya estaba puesta
-    val episodios = maxOf(total, a.episodios.toIntOrNull() ?: 0).let { if (it == 0) "" else it.toString() }
-    val cuantas = maxOf(numero, a.temporadas.toIntOrNull() ?: 0).let { if (it == 0) "" else it.toString() }
-    val datos = extra.getJSONArray("datos")
-    for (i in 0 until datos.length()) datos.getJSONArray(i).let { par ->
-        if (par.getString(0) == "Episodios") par.put(1, episodios)
-        if (par.getString(0) == "Temporadas") par.put(1, cuantas)
-    }
+    val contado = contar(a.copy(extra = extra.toString()), temporadas)
+    val conteo = JSONObject(contado.extra)
 
     // Si la foto de atrás es una de la galería recién bajada, se usa esa para que no salga repetida
     var fondo = a.fondo
@@ -388,8 +380,9 @@ private fun actualizar(a: Anime, almacen: Almacen): Anime {
         }
     }
     return a.copy(
-        episodios = if (a.esPelicula()) a.episodios else episodios, temporadas = if (a.esPelicula()) a.temporadas else cuantas,
-        sinopsis = a.sinopsis.ifBlank { nueva.sinopsis }, fondo = fondo, extra = extra.toString(),
+        episodios = contado.episodios, temporadas = contado.temporadas,
+        sinopsis = a.sinopsis.ifBlank { nueva.sinopsis }, fondo = fondo,
+        extra = extra.put("datos", conteo.getJSONArray("datos")).put("proximo", conteo.opt("proximo")).toString(),
     )
 }
 
@@ -418,3 +411,71 @@ fun BotonActualizar(a: Anime, almacen: Almacen, cambiar: (Anime) -> Unit) {
         Modifier.fillMaxWidth().height(52.dp), enabled = !ocupado,
     ) { Text(if (ocupado) "Actualizando…" else "Actualizar") }
 }
+
+/** Pone los capítulos ya emitidos, las temporadas y la fecha del próximo. */
+private fun contar(a: Anime, temporadas: List<JSONObject>): Anime {
+    if (temporadas.isEmpty()) return a.copy(extra = a.extra.ifBlank { "{\"datos\":[]}" })
+    val extra = JSONObject(a.extra.ifBlank { "{}" })
+    val total = temporadas.sumOf { m ->
+        val sigue = m.optJSONObject("nextAiringEpisode")
+        if (sigue != null) (sigue.getInt("episode") - 1).coerceAtLeast(0) else if (m.isNull("episodes")) 0 else m.getInt("episodes")
+    }
+    val numero = temporadas.count { m -> m.titulos().none { Regex("(?i)part [2-9]|cour [2-9]").containsMatchIn(it) } }
+    val enEmision = temporadas.any { it.texto("status") == "RELEASING" }
+    // En emisión manda lo ya emitido; si no, nunca se baja la cuenta que estaba puesta
+    val episodios = (if (enEmision) total else maxOf(total, a.episodios.toIntOrNull() ?: 0)).let { if (it == 0) "" else it.toString() }
+    val cuantas = maxOf(numero, a.temporadas.toIntOrNull() ?: 0).let { if (it == 0) "" else it.toString() }
+    val datos = extra.optJSONArray("datos") ?: JSONArray()
+    for (i in 0 until datos.length()) datos.getJSONArray(i).let { par ->
+        if (par.getString(0) == "Episodios") par.put(1, episodios)
+        if (par.getString(0) == "Temporadas") par.put(1, cuantas)
+    }
+    val proximo = temporadas.firstNotNullOfOrNull { it.optJSONObject("nextAiringEpisode") }
+    extra.put("datos", datos).put("proximo", proximo).put("ids", JSONArray(temporadas.map { it.getInt("id") }))
+    return a.copy(episodios = episodios, temporadas = cuantas, extra = extra.toString())
+}
+
+/** Series guardadas con temporada en emisión (o que la tenían): devuelve cómo dejar cada una. */
+private fun enEmision(lista: List<Anime>): List<Pair<Long, List<JSONObject>>> {
+    val series = lista.filter { !it.esPelicula() && it.idsAniList().any { id -> id > 0 } }
+    val activos = series.flatMap { it.idsAniList() }.filter { it > 0 }.distinct().chunked(50).flatMap { grupo ->
+        anilist(
+            "query(\$i:[Int]){Page(perPage:50){media(id_in:\$i){id status relations{edges{relationType node{status}}}}}}",
+            JSONObject().put("i", JSONArray(grupo)),
+        ).getJSONObject("Page").getJSONArray("media").objetos().filter { m ->
+            m.texto("status") == "RELEASING" || m.getJSONObject("relations").getJSONArray("edges").objetos()
+                .any { it.texto("relationType") == "SEQUEL" && it.getJSONObject("node").texto("status") == "RELEASING" }
+        }.map { it.getInt("id") }
+    }.toSet()
+    return series.filter { a -> a.idsAniList().any { it in activos } || runCatching { JSONObject(a.extra).has("proximo") }.getOrDefault(false) }
+        .map { a -> a.id to cadena(a.idsAniList().first { it > 0 }) }
+}
+
+/** Al abrir la app (como mucho cada 3 horas) pone al día lo que está en emisión. */
+@Composable
+fun EnVivo(lista: () -> List<Anime>, cambiar: (Anime) -> Unit) {
+    val ctx = LocalContext.current
+    LaunchedEffect(Unit) {
+        val prefs = ctx.getSharedPreferences("mita_ui", Context.MODE_PRIVATE)
+        if (System.currentTimeMillis() - prefs.getLong("vivo", 0) < 3 * 3_600_000) return@LaunchedEffect
+        val actual = lista()
+        val cambios = withContext(Dispatchers.IO) { runCatching { enEmision(actual) } }.getOrNull() ?: return@LaunchedEffect
+        var nuevos = 0
+        for ((id, temporadas) in cambios) {
+            val a = lista().firstOrNull { it.id == id } ?: continue
+            val n = contar(a, temporadas)
+            if (n != a) cambiar(n)
+            nuevos += ((n.episodios.toIntOrNull() ?: 0) - (a.episodios.toIntOrNull() ?: 0)).coerceAtLeast(0)
+        }
+        prefs.edit().putLong("vivo", System.currentTimeMillis()).apply()
+        if (nuevos > 0) Toast.makeText(ctx, "$nuevos episodios nuevos", Toast.LENGTH_SHORT).show()
+    }
+}
+
+/** "Ep 5 · 28 dic", o vacío si no hay uno por venir. */
+fun proximoEpisodio(extra: String): String = runCatching {
+    val p = JSONObject(extra).getJSONObject("proximo")
+    val fecha = p.getLong("airingAt") * 1000
+    check(fecha > System.currentTimeMillis())
+    "Ep ${p.getInt("episode")} · " + SimpleDateFormat("d MMM", Locale.forLanguageTag("es")).format(Date(fecha))
+}.getOrDefault("")
