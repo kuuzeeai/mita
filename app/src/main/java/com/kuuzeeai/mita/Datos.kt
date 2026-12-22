@@ -34,6 +34,12 @@ data class Anime(
     /** Una película cuenta como uno, aunque la ficha traiga los episodios de la serie. */
     fun capitulos() = if (esPelicula()) 1 else episodios.toIntOrNull() ?: 0
 
+    fun idsAniList() = runCatching {
+        val o = JSONObject(extra)
+        val mas = o.optJSONArray("ids")
+        listOf(o.optInt("anilist")) + (0 until (mas?.length() ?: 0)).map { mas!!.getInt(it) }
+    }.getOrDefault(emptyList())
+
     fun listaGeneros() = generos.split(',').map { it.trim() }.filter { it.isNotEmpty() }
 }
 

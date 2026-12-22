@@ -236,7 +236,7 @@ fun Temporada(titulo: String, salto: Int, lista: List<Anime>, abrir: (Int) -> Un
         value = withContext(Dispatchers.IO) { runCatching { pedir(ctx, salto) } }
     }
     val mios = remember(lista) { lista.map { normalizeForSearch(it.nombre) }.toSet() }
-    val ids = remember(lista) { lista.mapNotNull { a -> runCatching { JSONObject(a.extra).getInt("anilist") }.getOrNull() }.toSet() }
+    val ids = remember(lista) { lista.flatMap { it.idsAniList() }.toSet() }
     val colores = MaterialTheme.colorScheme
     Column {
         Text(titulo, Modifier.padding(start = 12.dp, bottom = 8.dp), style = MaterialTheme.typography.headlineSmallEmphasized, color = colores.onBackground)
@@ -282,7 +282,7 @@ private fun buscarEnRed(texto: String): List<JSONObject> {
 /** Resultados de internet que aún no están en la colección, debajo de los propios. */
 fun LazyGridScope.enRed(estado: Result<List<JSONObject>>?, lista: List<Anime>, abrir: (Int) -> Unit) {
     val mios = lista.map { normalizeForSearch(it.nombre) }.toSet()
-    val ids = lista.mapNotNull { a -> runCatching { JSONObject(a.extra).getInt("anilist") }.getOrNull() }.toSet()
+    val ids = lista.flatMap { it.idsAniList() }.toSet()
     val nuevos = estado?.getOrNull()?.filter { m -> m.getInt("id") !in ids && m.titulos().none { normalizeForSearch(it) in mios } }
     item(key = "red", span = { GridItemSpan(maxLineSpan) }) {
         Text(
@@ -316,4 +316,105 @@ fun buscarAniList(texto: String): Result<List<JSONObject>>? {
         value = texto to withContext(Dispatchers.IO) { runCatching { buscarEnRed(texto) } }
     }
     return estado?.takeIf { it.first == texto }?.second
+}
+
+/** Todas las temporadas de la serie (precuelas y secuelas), de la primera a la última. */
+private fun cadena(id: Int): List<JSONObject> {
+    val series = setOf("TV", "TV_SHORT", "ONA")
+    val vistas = mutableMapOf<Int, JSONObject>()
+    var faltan = listOf(id)
+    var vueltas = 0
+    while (faltan.isNotEmpty() && vueltas++ < 8) {
+        anilist(
+            "query(\$i:[Int]){Page(perPage:50){media(id_in:\$i){id format status episodes nextAiringEpisode{episode} coverImage{extraLarge} " +
+                "title{romaji english} startDate{year month} relations{edges{relationType node{id format}}}}}}",
+            JSONObject().put("i", JSONArray(faltan.take(50))),
+        ).getJSONObject("Page").getJSONArray("media").objetos().forEach { vistas[it.getInt("id")] = it }
+        faltan = vistas.values.flatMap { it.getJSONObject("relations").getJSONArray("edges").objetos() }
+            .filter { it.texto("relationType") in listOf("PREQUEL", "SEQUEL") && it.getJSONObject("node").texto("format") in series }
+            .map { it.getJSONObject("node").getInt("id") }.filter { it !in vistas }.distinct()
+    }
+    return vistas.values.filter { it.texto("status") != "NOT_YET_RELEASED" && (it.getInt("id") == id || it.texto("format") in series) }
+        .sortedBy { m -> m.getJSONObject("startDate").let { it.optInt("year") * 100 + it.optInt("month") } }
+}
+
+/** Trae temporadas nuevas, galería y portadas sin tocar nota, notas, estado ni las fotos elegidas. */
+private fun actualizar(a: Anime, almacen: Almacen): Anime {
+    val viejo = runCatching { JSONObject(a.extra) }.getOrElse { JSONObject() }
+    val id = viejo.optInt("anilist").takeIf { it > 0 } ?: porNombre(a.nombre).let { r ->
+        (r.firstOrNull { m -> m.titulos().any { normalizeForSearch(it) == normalizeForSearch(a.nombre) } } ?: r.first()).getInt("id")
+    }
+    val temporadas = if (a.esPelicula()) emptyList() else cadena(id)
+    val nueva = ficha(temporadas.firstOrNull()?.getInt("id") ?: id)
+    val remoto = JSONObject(nueva.extra)
+    // La portada de cada temporada también se puede elegir
+    val portadas = remoto.getJSONArray("portadas")
+    temporadas.drop(1).forEach { portadas.put(it.getJSONObject("coverImage").getString("extraLarge")) }
+    val (bajado, fallos) = bajarImagenes(remoto, almacen)
+    check(fallos == 0)
+    val extra = JSONObject(a.extra.ifBlank { "{}" })
+    val recibido = JSONObject(bajado)
+    for (c in listOf("galeria", "portadas", "personajes", "reparto", "relacionados")) {
+        if (recibido.getJSONArray(c).length() > 0) extra.put(c, recibido.getJSONArray(c))
+    }
+    if (!extra.has("datos")) extra.put("datos", recibido.getJSONArray("datos"))
+    if (!extra.has("trailer")) extra.put("trailer", recibido.optString("trailer"))
+    extra.put("anilist", id).put("ids", JSONArray(temporadas.map { it.getInt("id") }))
+
+    val total = temporadas.sumOf { m ->
+        if (!m.isNull("episodes")) m.getInt("episodes")
+        else ((m.optJSONObject("nextAiringEpisode")?.optInt("episode") ?: 1) - 1).coerceAtLeast(0)
+    }
+    val numero = temporadas.count { m -> m.titulos().none { Regex("(?i)part [2-9]|cour [2-9]").containsMatchIn(it) } }
+    // Nunca se baja la cuenta que ya estaba puesta
+    val episodios = maxOf(total, a.episodios.toIntOrNull() ?: 0).let { if (it == 0) "" else it.toString() }
+    val cuantas = maxOf(numero, a.temporadas.toIntOrNull() ?: 0).let { if (it == 0) "" else it.toString() }
+    val datos = extra.getJSONArray("datos")
+    for (i in 0 until datos.length()) datos.getJSONArray(i).let { par ->
+        if (par.getString(0) == "Episodios") par.put(1, episodios)
+        if (par.getString(0) == "Temporadas") par.put(1, cuantas)
+    }
+
+    // Si la foto de atrás es una de la galería recién bajada, se usa esa para que no salga repetida
+    var fondo = a.fondo
+    if (fondo.isNotEmpty()) {
+        val actual = almacen.foto(fondo).takeIf { it.exists() }?.readBytes()
+        val galeria = extra.optJSONArray("galeria")
+        val igual = (0 until (galeria?.length() ?: 0)).map { galeria!!.getString(it) }
+            .firstOrNull { actual != null && almacen.foto(it).readBytes().contentEquals(actual) }
+        if (igual != null) {
+            extra.optJSONObject("pos")?.let { p -> p.optJSONArray(fondo)?.let { p.put(igual, it) } }
+            fondo = igual
+        }
+    }
+    return a.copy(
+        episodios = if (a.esPelicula()) a.episodios else episodios, temporadas = if (a.esPelicula()) a.temporadas else cuantas,
+        sinopsis = a.sinopsis.ifBlank { nueva.sinopsis }, fondo = fondo, extra = extra.toString(),
+    )
+}
+
+@Composable
+fun BotonActualizar(a: Anime, almacen: Almacen, cambiar: (Anime) -> Unit) {
+    val ctx = LocalContext.current
+    val alcance = rememberCoroutineScope()
+    var ocupado by remember(a.id) { mutableStateOf(false) }
+    val ahora by rememberUpdatedState(a)
+    FilledTonalButton(
+        {
+            ocupado = true
+            val antes = ahora
+            alcance.launch {
+                withContext(Dispatchers.IO) { runCatching { actualizar(antes, almacen) } }
+                    .onSuccess { n ->
+                        // Se respeta lo que se haya cambiado mientras descargaba
+                        cambiar(ahora.copy(episodios = n.episodios, temporadas = n.temporadas, sinopsis = n.sinopsis, fondo = n.fondo, extra = n.extra))
+                        val mas = (n.episodios.toIntOrNull() ?: 0) - (antes.episodios.toIntOrNull() ?: 0)
+                        Toast.makeText(ctx, if (mas > 0) "Actualizado: $mas episodios más" else "Actualizado", Toast.LENGTH_SHORT).show()
+                    }
+                    .onFailure { Toast.makeText(ctx, "No se pudo actualizar", Toast.LENGTH_SHORT).show() }
+                ocupado = false
+            }
+        },
+        Modifier.fillMaxWidth().height(52.dp), enabled = !ocupado,
+    ) { Text(if (ocupado) "Actualizando…" else "Actualizar") }
 }

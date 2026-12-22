@@ -98,6 +98,7 @@ fun Detalle(a: Anime, almacen: Almacen, volver: () -> Unit, editar: () -> Unit, 
                         }
                     }
                 }
+                if (guardar == null) BotonActualizar(a, almacen, cambiar)
                 if (a.listaGeneros().isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     a.listaGeneros().forEach { Etiqueta(it) }
                 }

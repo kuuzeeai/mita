@@ -21,3 +21,4 @@ App Android para guardar animes vistos (galería, formulario con portada, buscad
 - 22 dic: Guardar trae sinopsis en español de TMDB (secret TMDB_KEY; la clave va dentro del APK). Sin probar.
 - 22 dic: estrenos abren ficha completa (Estreno en Temporada.kt, mismo formato que "Copiar para Mita"); Guardar arriba → formulario de agregar. Sin probar.
 - 22 dic: el buscador también busca en AniList (desde 3 letras), abre la ficha y Guardar propone Visto. Sin probar.
+- 22 dic: botón Actualizar en detalle (suma temporadas vía secuelas de AniList, refresca galería/portadas/reparto; no toca nota, estado ni fotos elegidas). Sin probar.
