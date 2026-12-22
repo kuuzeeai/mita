@@ -176,7 +176,7 @@ fun Estreno(id: Int, almacen: Almacen, volver: () -> Unit, agregar: (Anime) -> U
     var guardando by remember { mutableStateOf(false) }
     val datos by produceState<Result<Anime>?>(null, id, intento) {
         value = null
-        value = withContext(Dispatchers.IO) { runCatching { ficha(id) } }
+        value = withContext(Dispatchers.IO) { runCatching { serie(id) } }
     }
     BackHandler { volver() }
     val colores = MaterialTheme.colorScheme
@@ -215,7 +215,7 @@ private fun pedir(ctx: Context, salto: Int): List<JSONObject> {
     if (cache.exists() && System.currentTimeMillis() - cache.lastModified() < 6 * 3_600_000) runCatching { return leer(cache.readText()) }
     return runCatching {
         val consulta = "query{Page(perPage:40){media(season:$temporada,seasonYear:$anio,type:ANIME,sort:POPULARITY_DESC,isAdult:false){" +
-            "id format episodes duration averageScore genres title{romaji english} coverImage{extraLarge} bannerImage studios(isMain:true){nodes{name}}}}}"
+            "id format title{romaji english} coverImage{extraLarge} relations{edges{relationType node{id format}}}}}}"
         val con = URL("https://graphql.anilist.co").openConnection() as HttpURLConnection
         con.connectTimeout = 10_000
         con.readTimeout = 15_000
@@ -248,7 +248,7 @@ fun Temporada(titulo: String, salto: Int, lista: List<Anime>, abrir: (Int) -> Un
             r == null -> LoadingIndicator(Modifier.padding(start = 12.dp))
             r.isFailure -> TextButton({ intento++ }, Modifier.padding(start = 4.dp)) { Text("No se pudo cargar. Reintentar") }
             else -> LazyRow(contentPadding = PaddingValues(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                val nuevos = r.getOrThrow().filter { m -> m.getInt("id") !in ids && m.titulos().none { normalizeForSearch(it) in mios } }
+                val nuevos = r.getOrThrow().filter { m -> m.getInt("id") !in ids && m.anteriores().none { it in ids } && m.titulos().none { normalizeForSearch(it) in mios } }
                 items(nuevos, key = { it.getInt("id") }) { m ->
                     val id = m.getInt("id")
                     Column(Modifier.width(140.dp).tocable { abrir(id) }) {
@@ -266,7 +266,7 @@ fun Temporada(titulo: String, salto: Int, lista: List<Anime>, abrir: (Int) -> Un
 }
 
 private fun porNombre(texto: String) = anilist(
-    "query(\$s:String){Page(perPage:18){media(search:\$s,type:ANIME,isAdult:false,sort:SEARCH_MATCH){id title{romaji english} coverImage{extraLarge}}}}",
+    "query(\$s:String){Page(perPage:18){media(search:\$s,type:ANIME,isAdult:false,sort:SEARCH_MATCH){id title{romaji english} coverImage{extraLarge} relations{edges{relationType node{id format}}}}}}",
     JSONObject().put("s", texto),
 ).getJSONObject("Page").getJSONArray("media").objetos()
 
@@ -286,7 +286,9 @@ private fun buscarEnRed(texto: String): List<JSONObject> {
 fun LazyGridScope.enRed(estado: Result<List<JSONObject>>?, lista: List<Anime>, abrir: (Int) -> Unit) {
     val mios = lista.map { normalizeForSearch(it.nombre) }.toSet()
     val ids = lista.flatMap { it.idsAniList() }.toSet()
-    val nuevos = estado?.getOrNull()?.filter { m -> m.getInt("id") !in ids && m.titulos().none { normalizeForSearch(it) in mios } }
+    val nuevos = estado?.getOrNull()?.filter { m -> m.getInt("id") !in ids && m.anteriores().none { it in ids } && m.titulos().none { normalizeForSearch(it) in mios } }
+    val hallados = nuevos.orEmpty().map { it.getInt("id") }.toSet()
+    val juntos = nuevos?.filter { m -> m.anteriores().none { it in hallados } }
     item(key = "red", span = { GridItemSpan(maxLineSpan) }) {
         Text(
             when {
@@ -298,7 +300,7 @@ fun LazyGridScope.enRed(estado: Result<List<JSONObject>>?, lista: List<Anime>, a
             Modifier.padding(8.dp, 12.dp), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onBackground,
         )
     }
-    items(nuevos.orEmpty(), key = { "red${it.getInt("id")}" }) { m ->
+    items(juntos.orEmpty(), key = { "red${it.getInt("id")}" }) { m ->
         Column(Modifier.tocable { abrir(m.getInt("id")) }) {
             AsyncImage(
                 m.getJSONObject("coverImage").getString("extraLarge"), m.titulos().firstOrNull(),
@@ -347,7 +349,9 @@ private fun actualizar(a: Anime, almacen: Almacen): Anime {
     val id = viejo.optInt("anilist").takeIf { it > 0 } ?: porNombre(a.nombre).let { r ->
         (r.firstOrNull { m -> m.titulos().any { normalizeForSearch(it) == normalizeForSearch(a.nombre) } } ?: r.first()).getInt("id")
     }
-    val temporadas = if (a.esPelicula()) emptyList() else cadena(id)
+    val todas = if (a.esPelicula()) emptyList() else cadena(id)
+    val aparte = almacen.leer().filter { it.id != a.id }.flatMap { it.idsAniList() }.toSet()
+    val temporadas = if (todas.any { it.getInt("id") in aparte }) emptyList() else todas
     val nueva = ficha(temporadas.firstOrNull()?.getInt("id") ?: id)
     val remoto = JSONObject(nueva.extra)
     // La portada de cada temporada también se puede elegir
@@ -447,7 +451,7 @@ private fun enEmision(lista: List<Anime>): List<Pair<Long, List<JSONObject>>> {
                 .any { it.texto("relationType") == "SEQUEL" && it.getJSONObject("node").texto("status") == "RELEASING" }
         }.map { it.getInt("id") }
     }.toSet()
-    return series.filter { a -> a.idsAniList().any { it in activos } || runCatching { JSONObject(a.extra).has("proximo") }.getOrDefault(false) }
+    return series.filter { a -> series.none { o -> o.id != a.id && o.idsAniList().any { it > 0 && it in a.idsAniList() } } }.filter { a -> a.idsAniList().any { it in activos } || runCatching { JSONObject(a.extra).has("proximo") }.getOrDefault(false) }
         .map { a -> a.id to cadena(a.idsAniList().first { it > 0 }) }
 }
 
@@ -479,3 +483,23 @@ fun proximoEpisodio(extra: String): String = runCatching {
     check(fecha > System.currentTimeMillis())
     "Ep ${p.getInt("episode")} · " + SimpleDateFormat("d MMM", Locale.forLanguageTag("es")).format(Date(fecha))
 }.getOrDefault("")
+
+/** Temporadas y secuelas anteriores de un resultado. */
+private fun JSONObject.anteriores() = optJSONObject("relations")?.optJSONArray("edges").objetos()
+    .filter { it.texto("relationType") == "PREQUEL" && it.getJSONObject("node").texto("format") in listOf("TV", "TV_SHORT", "ONA") }
+    .map { it.getJSONObject("node").getInt("id") }
+
+/** La serie entera en una sola tarjeta, como en Jikai: datos de la primera, portada de la última. */
+private fun serie(id: Int): Anime {
+    val sola = ficha(id)
+    if (sola.esPelicula()) return sola
+    val temporadas = cadena(id)
+    if (temporadas.size < 2) return contar(sola, temporadas)
+    val primera = temporadas.first().getInt("id")
+    val base = if (primera == id) sola else ficha(primera)
+    val extra = JSONObject(base.extra)
+    val portadas = extra.getJSONArray("portadas")
+    temporadas.drop(1).forEach { portadas.put(it.getJSONObject("coverImage").getString("extraLarge")) }
+    val ultima = temporadas.last().getJSONObject("coverImage").getString("extraLarge")
+    return contar(base.copy(portada = ultima, extra = extra.toString()), temporadas)
+}
