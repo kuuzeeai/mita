@@ -99,7 +99,9 @@ class Almacen(private val ctx: Context) {
         guardar(lista)
         val avatar = prefs.getString("avatar", null)
         val ajustes = JSONObject().put("nombre", prefs.getString("nombre", null)).put("avatar", avatar)
-            .put("tema", prefs.getInt("tema", 0)).put("desde", desde())
+            .put("tema", prefs.getInt("tema", 0))
+            .put("paleta", prefs.getInt("paleta", 0)).put("columnas", prefs.getInt("columnas", 3)).put("rotar", prefs.getInt("rotar", 2))
+            .put("nota", prefs.getBoolean("nota", true)).put("carrusel", prefs.getBoolean("carrusel", true)).put("desde", desde())
         ZipOutputStream(ctx.contentResolver.openOutputStream(uri, "wt")!!).use { zip ->
             zip.putNextEntry(ZipEntry("ajustes.json"))
             zip.write(ajustes.toString().toByteArray())
@@ -136,6 +138,8 @@ class Almacen(private val ctx: Context) {
                 if (o.has("nombre")) putString("nombre", o.getString("nombre"))
                 if (o.has("avatar")) putString("avatar", o.getString("avatar"))
                 putInt("tema", o.optInt("tema"))
+                putInt("paleta", o.optInt("paleta")); putInt("columnas", o.optInt("columnas", 3)); putInt("rotar", o.optInt("rotar", 2))
+                putBoolean("nota", o.optBoolean("nota", true)); putBoolean("carrusel", o.optBoolean("carrusel", true))
                 if (o.has("desde")) putLong("desde", o.getLong("desde"))
             }.commit()
         }

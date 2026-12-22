@@ -169,8 +169,7 @@ private fun Dato(valor: String, nombre: String, color: Color, tinta: Color, modi
 
 @Composable
 fun Perfil(
-    lista: List<Anime>, modo: Int, almacen: Almacen, alAgregar: () -> Unit,
-    alCambiarTema: (Int) -> Unit, alExportar: (Uri) -> Unit, alImportar: (Uri) -> Unit,
+    lista: List<Anime>, almacen: Almacen, alAgregar: () -> Unit, alAjustes: () -> Unit,
 ) {
     val ctx = LocalContext.current
     val colores = MaterialTheme.colorScheme
@@ -179,7 +178,6 @@ fun Perfil(
     var nombre by remember { mutableStateOf(prefs.getString("nombre", null) ?: "Invitado") }
     var avatar by remember { mutableStateOf(prefs.getString("avatar", null)) }
     var editando by remember { mutableStateOf(false) }
-    var ajustes by remember { mutableStateOf(false) }
     val desde = remember {
         val t = almacen.desde()
         SimpleDateFormat("d MMM yyyy", Locale.forLanguageTag("es")).format(Date(t))
@@ -195,37 +193,23 @@ fun Perfil(
                 .onFailure { Toast.makeText(ctx, "No se pudo abrir la imagen", Toast.LENGTH_SHORT).show() }
         }
     }
-    val exportar = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { if (it != null) alExportar(it) }
-    val importar = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { if (it != null) alImportar(it) }
     val vistos = lista.filter { it.estado == "Visto" }
     val capitulos = vistos.sumOf { it.episodios.toIntOrNull() ?: 0 }
     val horas = vistos.sumOf { (it.episodios.toIntOrNull() ?: 0) * minutos(it) } / 60
     fun cuenta(e: String) = lista.count { it.estado == e }.toString()
 
-    BackHandler(ajustes) { ajustes = false }
     Box(Modifier.fillMaxSize()) {
         Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).statusBarsPadding().padding(bottom = 180.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             val lado = Modifier.padding(horizontal = 12.dp)
-            if (ajustes) {
-                Column(lado, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    IconButton({ ajustes = false }) { Dibujo(Icono.ATRAS, colores.onBackground) }
-                    Text("Apariencia", style = MaterialTheme.typography.titleMediumEmphasized, color = colores.onBackground)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf("Blanco", "Negro", "Sistema").forEachIndexed { i, n -> FilterChip(modo == i, { alCambiarTema(i) }, { Text(n) }, shape = CircleShape) }
-                    }
-                    Text("Copia de seguridad", style = MaterialTheme.typography.titleMediumEmphasized, color = colores.onBackground)
-                    Button({ exportar.launch("mita-copia.zip") }, Modifier.fillMaxWidth()) { Text("Exportar") }
-                    OutlinedButton({ importar.launch(arrayOf("application/zip", "application/octet-stream")) }, Modifier.fillMaxWidth()) { Text("Importar") }
-                }
-            } else {
+            run {
                 Carnet(
                     nombre, desde, avatar?.let { almacen.foto(it) }, lista.size,
                     alFoto = { elegirFoto.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
                     alNombre = { editando = true },
-                    alAjustes = { ajustes = true },
+                    alAjustes = alAjustes,
                 )
                 Dato("$horas h", "horas vistas", colores.primaryContainer, colores.onPrimaryContainer, lado.fillMaxWidth())
                 Row(lado, Arrangement.spacedBy(10.dp)) {
@@ -238,7 +222,7 @@ fun Perfil(
                 }
             }
         }
-        if (!ajustes) FloatingActionButton(
+        FloatingActionButton(
             alAgregar, Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(end = 16.dp, bottom = 84.dp),
             shape = CircleShape, containerColor = colores.primary,
         ) { Dibujo(Icono.MAS, colores.onPrimary, 22.dp) }

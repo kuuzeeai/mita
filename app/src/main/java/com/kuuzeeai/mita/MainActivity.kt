@@ -48,6 +48,8 @@ fun App(almacen: Almacen) {
     var modo by remember { mutableIntStateOf(prefs.getInt("tema", 0)) }
     val oscuro = modo == 1 || (modo == 2 && isSystemInDarkTheme())
     var lista by remember { mutableStateOf(almacen.leer().also { almacen.limpiar(it) }) }
+    remember { Opc.cargar(ctx) }
+    var ajustes by remember { mutableStateOf(false) }
     var tab by remember { mutableIntStateOf(0) }
     var detalle by remember { mutableStateOf<Long?>(null) }
     var editando by remember { mutableStateOf<Anime?>(null) }
@@ -67,7 +69,7 @@ fun App(almacen: Almacen) {
     fun cambiar(a: Anime) = persistir(lista.filter { it.id != a.id } + a)
     fun nuevo() { editando = Anime(System.currentTimeMillis(), "") }
 
-    Tema(oscuro) {
+    Tema(oscuro, Opc.paleta) {
         val colores = MaterialTheme.colorScheme
         val backdrop = rememberLayerBackdrop()
         Box(Modifier.fillMaxSize().background(colores.background)) {
@@ -86,24 +88,7 @@ fun App(almacen: Almacen) {
                         0 -> Inicio(lista, almacen, abrir) { tab = 3 }
                         1 -> Buscar(lista, almacen, busqueda, abrir)
                         2 -> Viendo(lista, almacen, abrir)
-                        else -> Perfil(
-                            lista, modo, almacen,
-                            alAgregar = { nuevo() },
-                            alCambiarTema = { modo = it; prefs.edit().putInt("tema", it).apply() },
-                            alExportar = { uri ->
-                                alcance.launch {
-                                    val r = withContext(Dispatchers.IO) { runCatching { almacen.exportar(uri, lista) } }
-                                    Toast.makeText(ctx, if (r.isSuccess) "Copia guardada" else "No se pudo exportar", Toast.LENGTH_SHORT).show()
-                                }
-                            },
-                            alImportar = { uri ->
-                                alcance.launch {
-                                    val r = withContext(Dispatchers.IO) { runCatching { almacen.restaurar(uri, lista) } }
-                                    r.onSuccess { lista = it; (ctx as ComponentActivity).recreate() }
-                                    Toast.makeText(ctx, if (r.isSuccess) "Copia restaurada" else "Archivo no válido", Toast.LENGTH_SHORT).show()
-                                }
-                            },
-                        )
+                        else -> Perfil(lista, almacen, alAgregar = { nuevo() }, alAjustes = { ajustes = true })
                     }
                 }
             }
@@ -146,6 +131,31 @@ fun App(almacen: Almacen) {
             ) { id ->
                 val a = lista.firstOrNull { it.id == id }
                 if (a != null) Detalle(a, almacen, { detalle = null }, { editando = a }, { cambiar(it) })
+            }
+
+            AnimatedVisibility(
+                ajustes,
+                enter = scaleIn(spring(0.8f, 320f), 0.85f) + fadeIn(),
+                exit = scaleOut(tween(220), 0.9f) + fadeOut(tween(220)),
+            ) {
+                Ajustes(
+                    modo,
+                    alCambiarTema = { modo = it; prefs.edit().putInt("tema", it).apply() },
+                    alExportar = { uri ->
+                                alcance.launch {
+                                    val r = withContext(Dispatchers.IO) { runCatching { almacen.exportar(uri, lista) } }
+                                    Toast.makeText(ctx, if (r.isSuccess) "Copia guardada" else "No se pudo exportar", Toast.LENGTH_SHORT).show()
+                                }
+                            },
+                            alImportar = { uri ->
+                                alcance.launch {
+                                    val r = withContext(Dispatchers.IO) { runCatching { almacen.restaurar(uri, lista) } }
+                                    r.onSuccess { lista = it; (ctx as ComponentActivity).recreate() }
+                                    Toast.makeText(ctx, if (r.isSuccess) "Copia restaurada" else "Archivo no válido", Toast.LENGTH_SHORT).show()
+                                }
+                            },
+                    alCerrar = { ajustes = false },
+                )
             }
 
             var ultimo by remember { mutableStateOf<Anime?>(null) }

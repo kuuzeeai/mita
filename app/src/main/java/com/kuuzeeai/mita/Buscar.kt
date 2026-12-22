@@ -65,7 +65,7 @@ fun Buscar(lista: List<Anime>, almacen: Almacen, e: EstadoBusqueda, abrir: (Anim
     val colores = MaterialTheme.colorScheme
 
     LazyVerticalGrid(
-        GridCells.Fixed(3), Modifier.fillMaxSize().statusBarsPadding().imePadding(),
+        GridCells.Fixed(Opc.columnas), Modifier.fillMaxSize().statusBarsPadding().imePadding(),
         contentPadding = PaddingValues(8.dp, 8.dp, 8.dp, 110.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {

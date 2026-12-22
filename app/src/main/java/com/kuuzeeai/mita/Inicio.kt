@@ -60,7 +60,7 @@ fun Foto(a: Anime, almacen: Almacen, modifier: Modifier, atras: Boolean = false,
 fun Poster(a: Anime, almacen: Almacen, modifier: Modifier, abrir: (Anime) -> Unit) {
     Box(modifier.tocable { abrir(a) }.aspectRatio(0.66f).clip(MaterialTheme.shapes.large)) {
         Foto(a, almacen, Modifier.fillMaxSize())
-        if (a.puntos() > 0) Pill(Modifier.align(Alignment.TopEnd).padding(6.dp), "★ ${a.nota}")
+        if (Opc.nota && a.puntos() > 0) Pill(Modifier.align(Alignment.TopEnd).padding(6.dp), "★ ${a.nota}")
         if (a.favorito) Box(Modifier.align(Alignment.TopStart).padding(8.dp)) { Dibujo(Icono.CORAZON, Color(0xFFFF5C7A), 16.dp, true) }
     }
 }
@@ -79,8 +79,8 @@ private fun Aparecer(orden: Int, content: @Composable () -> Unit) {
 private fun Carrusel(lista: List<Anime>, almacen: Almacen, abrir: (Anime) -> Unit) {
     val pager = rememberPagerState { lista.size }
     val colores = MaterialTheme.colorScheme
-    LaunchedEffect(pager.settledPage, lista.size) {
-        if (lista.size < 2) return@LaunchedEffect
+    LaunchedEffect(pager.settledPage, lista.size, Opc.carrusel) {
+        if (lista.size < 2 || !Opc.carrusel) return@LaunchedEffect
         delay(3000)
         pager.animateScrollToPage((pager.currentPage + 1) % lista.size, animationSpec = tween(350, easing = FastOutSlowInEasing))
     }
@@ -159,7 +159,7 @@ fun Viendo(lista: List<Anime>, almacen: Almacen, abrir: (Anime) -> Unit) {
         .map { (titulo, estado) -> titulo to lista.filter { it.estado == estado }.sortedByDescending { it.id } }
         .filter { it.second.isNotEmpty() }
     LazyVerticalGrid(
-        GridCells.Fixed(3), Modifier.fillMaxSize().statusBarsPadding(), contentPadding = PaddingValues(12.dp, 14.dp, 12.dp, 110.dp),
+        GridCells.Fixed(Opc.columnas), Modifier.fillMaxSize().statusBarsPadding(), contentPadding = PaddingValues(12.dp, 14.dp, 12.dp, 110.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         if (grupos.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) {

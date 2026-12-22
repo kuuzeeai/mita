@@ -55,9 +55,9 @@ fun Detalle(a: Anime, almacen: Almacen, volver: () -> Unit, editar: () -> Unit, 
             .filter { it.isNotEmpty() }.distinct().ifEmpty { listOf(a.portada) }
     }
     var turno by remember(fotos) { mutableIntStateOf(0) }
-    LaunchedEffect(fotos) {
-        while (fotos.size > 1) {
-            delay(2000)
+    LaunchedEffect(fotos, Opc.rotar) {
+        while (fotos.size > 1 && Opc.rotar > 0) {
+            delay(Opc.rotar * 1000L)
             turno = (turno + 1) % fotos.size
         }
     }

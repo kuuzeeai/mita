@@ -1,0 +1,213 @@
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalLayoutApi::class)
+
+package com.kuuzeeai.mita
+
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.*
+import androidx.compose.animation.core.*
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
+import androidx.compose.ui.graphics.*
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.delay
+
+/** Opciones del usuario; viven en las mismas preferencias que nombre y tema. */
+object Opc {
+    var paleta by mutableIntStateOf(0)
+    var nota by mutableStateOf(true)
+    var columnas by mutableIntStateOf(3)
+    var rotar by mutableIntStateOf(2)
+    var carrusel by mutableStateOf(true)
+    private fun p(c: Context) = c.getSharedPreferences("mita_ui", Context.MODE_PRIVATE)
+    fun cargar(c: Context) = p(c).let {
+        paleta = it.getInt("paleta", 0); nota = it.getBoolean("nota", true); columnas = it.getInt("columnas", 3)
+        rotar = it.getInt("rotar", 2); carrusel = it.getBoolean("carrusel", true)
+    }
+    fun guardar(c: Context) = p(c).edit().putInt("paleta", paleta).putBoolean("nota", nota).putInt("columnas", columnas)
+        .putInt("rotar", rotar).putBoolean("carrusel", carrusel).apply()
+}
+
+/** Entra desde abajo con retraso según su posición. */
+private fun Modifier.aparece(i: Int): Modifier = composed {
+    val v = remember { Animatable(0f) }
+    LaunchedEffect(Unit) { delay(i * 60L); v.animateTo(1f, spring(0.75f, Spring.StiffnessLow)) }
+    graphicsLayer { alpha = v.value.coerceIn(0f, 1f); translationY = (1f - v.value) * 80f }
+}
+
+@Composable
+fun Ajustes(modo: Int, alCambiarTema: (Int) -> Unit, alExportar: (Uri) -> Unit, alImportar: (Uri) -> Unit, alCerrar: () -> Unit) {
+    val c = MaterialTheme.colorScheme
+    val ctx = LocalContext.current
+    var pagina by remember { mutableStateOf("") }
+    var origen by remember { mutableFloatStateOf(0.5f) }
+    val exportar = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { if (it != null) alExportar(it) }
+    val importar = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { if (it != null) alImportar(it) }
+    BackHandler(pagina == "") { alCerrar() }
+    fun cambiar(f: () -> Unit) { f(); Opc.guardar(ctx) }
+
+    AnimatedContent(
+        pagina,
+        Modifier.fillMaxSize().background(c.background).pointerInput(Unit) {},
+        transitionSpec = {
+            val o = TransformOrigin(0.5f, origen)
+            if (targetState != "") (scaleIn(spring(0.8f, 320f), 0.25f, o) + fadeIn()) togetherWith fadeOut(tween(250))
+            else fadeIn(tween(200)) togetherWith (scaleOut(tween(280), 0.25f, o) + fadeOut(tween(280)))
+        },
+        label = "ajustes",
+    ) { p ->
+        when (p) {
+            "" -> Column(Modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState()).padding(16.dp, 8.dp, 16.dp, 60.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Atras(alCerrar)
+                Text("Ajustes", Modifier.padding(vertical = 16.dp).aparece(0), style = MaterialTheme.typography.displaySmallEmphasized, color = c.onBackground)
+                val abrir: (String, Float) -> Unit = { d, y -> origen = y; pagina = d }
+                Titulo("Copia de seguridad")
+                Fila(1, "Copia de seguridad", "Guardar o recuperar todo", R.drawable.ic_nube, MaterialShapes.Cookie9Sided.toShape()) { abrir("copia", it) }
+                Titulo("Personalizar")
+                Fila(2, "Apariencia", "Tema y color", R.drawable.ic_galeria, MaterialShapes.Sunny.toShape()) { abrir("apariencia", it) }
+                Fila(3, "Portadas y fondos", "Columnas, nota y movimiento", R.drawable.ic_play, MaterialShapes.Cookie12Sided.toShape()) { abrir("portadas", it) }
+                Titulo("Ayuda")
+                Fila(4, "Reportar error", "Se abre GitHub", R.drawable.ic_info, MaterialShapes.Cookie9Sided.toShape()) {
+                    runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/kuuzeeai/mita/issues/new"))) }
+                }
+                val version = remember { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName.orEmpty() }
+                Text("Mita $version", Modifier.align(Alignment.CenterHorizontally), color = c.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+            }
+            "copia" -> Pagina("Copia de seguridad", "Animes, fotos, perfil y ajustes", R.drawable.ic_nube, MaterialShapes.Cookie9Sided.toShape(), { pagina = "" }) {
+                Bloque(0, "Guardar") {
+                    Text("Guárdala antes de desinstalar.", color = c.onSurfaceVariant)
+                    Button({ exportar.launch("mita-copia.zip") }, Modifier.fillMaxWidth().height(52.dp)) { Text("Exportar") }
+                }
+                Bloque(1, "Recuperar") {
+                    FilledTonalButton({ importar.launch(arrayOf("application/zip", "application/octet-stream")) }, Modifier.fillMaxWidth().height(52.dp)) { Text("Importar") }
+                }
+            }
+            "apariencia" -> Pagina("Apariencia", "Tema y color", R.drawable.ic_galeria, MaterialShapes.Sunny.toShape(), { pagina = "" }) {
+                Bloque(0, "Tema") { Chips(listOf(0 to "Blanco", 1 to "Negro", 2 to "Sistema"), modo, alCambiarTema) }
+                Bloque(1, "Color") {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                        PALETAS.forEachIndexed { i, col ->
+                            val tam by animateDpAsState(if (Opc.paleta == i) 56.dp else 44.dp, spring(0.4f), label = "color")
+                            Box(Modifier.size(56.dp), Alignment.Center) {
+                                Box(Modifier.tocable { cambiar { Opc.paleta = i } }.size(tam).background(col.first, if (Opc.paleta == i) MaterialShapes.Cookie9Sided.toShape() else CircleShape))
+                            }
+                        }
+                    }
+                }
+            }
+            else -> Pagina("Portadas y fondos", "Cómo se ven tus animes", R.drawable.ic_play, MaterialShapes.Cookie12Sided.toShape(), { pagina = "" }) {
+                Bloque(0, "Columnas") { Chips(listOf(2 to "2", 3 to "3", 4 to "4"), Opc.columnas) { cambiar { Opc.columnas = it } } }
+                Bloque(1, "Portadas") { Interruptor("Mostrar la nota", Opc.nota) { cambiar { Opc.nota = it } } }
+                Bloque(2, "Foto de atrás cambia cada") { Chips(listOf(0 to "Nunca", 2 to "2 s", 4 to "4 s", 6 to "6 s"), Opc.rotar) { cambiar { Opc.rotar = it } } }
+                Bloque(3, "Inicio") { Interruptor("Carrusel automático", Opc.carrusel) { cambiar { Opc.carrusel = it } } }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Atras(alTocar: () -> Unit) {
+    FilledTonalIconButton(alTocar, Modifier.size(52.dp)) { Icon(painterResource(R.drawable.ic_atras), "Volver") }
+}
+
+@Composable
+private fun Titulo(texto: String) {
+    Text(texto, Modifier.padding(start = 8.dp, top = 8.dp), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleSmall)
+}
+
+@Composable
+private fun Fila(i: Int, titulo: String, resumen: String, icono: Int, forma: Shape, alTocar: (Float) -> Unit) {
+    val c = MaterialTheme.colorScheme
+    val alto = LocalView.current.height.coerceAtLeast(1)
+    var y by remember { mutableFloatStateOf(0.5f) }
+    Surface(
+        shape = RoundedCornerShape(32.dp), color = c.surfaceContainerHigh,
+        modifier = Modifier.fillMaxWidth().aparece(i).onGloballyPositioned { y = ((it.positionInRoot().y + it.size.height / 2) / alto).coerceIn(0f, 1f) }.tocable { alTocar(y) },
+    ) {
+        Row(Modifier.padding(24.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(52.dp).background(c.secondaryContainer, forma), Alignment.Center) {
+                Icon(painterResource(icono), null, Modifier.size(26.dp), tint = c.onSecondaryContainer)
+            }
+            Column(Modifier.weight(1f).padding(start = 16.dp)) {
+                Text(titulo, style = MaterialTheme.typography.titleLargeEmphasized)
+                Text(resumen, style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
+            }
+        }
+    }
+}
+
+/** Cabecera con degradado e icono que gira al entrar, como en Gallery. */
+@Composable
+private fun Pagina(titulo: String, subtitulo: String, icono: Int, forma: Shape, alCerrar: () -> Unit, contenido: @Composable ColumnScope.() -> Unit) {
+    val c = MaterialTheme.colorScheme
+    BackHandler { alCerrar() }
+    val entrada = remember { Animatable(0f) }
+    LaunchedEffect(Unit) { entrada.animateTo(1f, spring(0.7f, Spring.StiffnessLow)) }
+    Column(Modifier.fillMaxSize().background(c.background).verticalScroll(rememberScrollState())) {
+        Box(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(c.primaryContainer, Color.Transparent)))) {
+            Box(
+                Modifier.align(Alignment.TopEnd).offset(90.dp, (-30).dp).size(260.dp).graphicsLayer {
+                    val p = entrada.value
+                    rotationZ = (1f - p) * -50f; scaleX = 0.5f + 0.5f * p; scaleY = scaleX
+                }.background(c.primary.copy(alpha = 0.12f), forma),
+            )
+            Column(Modifier.statusBarsPadding().padding(24.dp, 12.dp, 24.dp, 28.dp)) {
+                Atras(alCerrar)
+                Spacer(Modifier.height(28.dp))
+                Box(
+                    Modifier.size(84.dp).graphicsLayer {
+                        val e = 0.3f + 0.7f * entrada.value
+                        scaleX = e; scaleY = e; rotationZ = (1f - entrada.value) * 40f
+                    }.background(c.primary, forma),
+                    Alignment.Center,
+                ) { Icon(painterResource(icono), null, Modifier.size(40.dp), tint = c.onPrimary) }
+                Spacer(Modifier.height(20.dp))
+                Text(titulo, Modifier.aparece(1), style = MaterialTheme.typography.displaySmall, color = c.onBackground)
+                Text(subtitulo, Modifier.aparece(2), color = c.onSurfaceVariant)
+            }
+        }
+        Column(Modifier.padding(16.dp, 4.dp, 16.dp, 64.dp), verticalArrangement = Arrangement.spacedBy(12.dp), content = contenido)
+    }
+}
+
+@Composable
+private fun Bloque(i: Int, titulo: String, contenido: @Composable ColumnScope.() -> Unit) {
+    Column(Modifier.aparece(i + 3), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Titulo(titulo)
+        Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+            Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp), content = contenido)
+        }
+    }
+}
+
+@Composable
+private fun Chips(opciones: List<Pair<Int, String>>, actual: Int, elegir: (Int) -> Unit) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        opciones.forEach { (v, n) -> FilterChip(actual == v, { elegir(v) }, { Text(n) }, shape = CircleShape) }
+    }
+}
+
+@Composable
+private fun Interruptor(texto: String, activo: Boolean, cambiar: (Boolean) -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(texto, Modifier.weight(1f))
+        Switch(activo, cambiar)
+    }
+}
