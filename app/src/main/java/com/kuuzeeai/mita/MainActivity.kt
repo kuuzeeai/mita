@@ -44,9 +44,9 @@ class MainActivity : ComponentActivity() {
 fun App(almacen: Almacen) {
     val ctx = LocalContext.current
     val prefs = remember { ctx.getSharedPreferences("mita_ui", Context.MODE_PRIVATE) }
-    // 0 claro, 1 negro, 2 sistema
+    // 0 claro, 1 negro, 2 sistema, 3 oscuro
     var modo by remember { mutableIntStateOf(prefs.getInt("tema", 0)) }
-    val oscuro = modo == 1 || (modo == 2 && isSystemInDarkTheme())
+    val oscuro = modo == 1 || modo == 3 || (modo == 2 && isSystemInDarkTheme())
     var lista by remember { mutableStateOf(almacen.leer().also { almacen.limpiar(it) }) }
     remember { Opc.cargar(ctx) }
     var ajustes by remember { mutableStateOf(false) }
@@ -69,11 +69,12 @@ fun App(almacen: Almacen) {
     fun cambiar(a: Anime) = persistir(lista.filter { it.id != a.id } + a)
     fun nuevo() { editando = Anime(System.currentTimeMillis(), "") }
 
-    Tema(oscuro, Opc.paleta) {
+    Tema(oscuro, Opc.paleta, modo == 1 || (modo == 2 && oscuro)) {
+        ColoresFondo(lista, almacen)
         val colores = MaterialTheme.colorScheme
         val backdrop = rememberLayerBackdrop()
-        Box(Modifier.fillMaxSize().background(colores.background)) {
-            Box(Modifier.fillMaxSize().layerBackdrop(backdrop).background(colores.background)) {
+        Box(Modifier.fillMaxSize().fondoVivo()) {
+            Box(Modifier.fillMaxSize().layerBackdrop(backdrop).fondoVivo()) {
                 AnimatedContent(
                     targetState = tab,
                     transitionSpec = {

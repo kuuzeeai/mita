@@ -38,16 +38,6 @@ import com.kyant.backdrop.effects.vibrancy
 
 val Azul = Color(0xFF1D3FD1)
 
-/** color, versión suave, versión oscura */
-val PALETAS = listOf(
-    Triple(Azul, Color(0xFFDDE3FF), Color(0xFF0A1A66)),
-    Triple(Color(0xFF7B3FD1), Color(0xFFEEDDFF), Color(0xFF2E0A66)),
-    Triple(Color(0xFFC2336B), Color(0xFFFFD9E5), Color(0xFF5C0A2B)),
-    Triple(Color(0xFFC4561C), Color(0xFFFFDECC), Color(0xFF5A2200)),
-    Triple(Color(0xFF1F7A4D), Color(0xFFCDEFDC), Color(0xFF003920)),
-    Triple(Color(0xFF00707A), Color(0xFFC8EDF0), Color(0xFF00363B)),
-)
-
 private val claro = lightColorScheme(
     primary = Azul, onPrimary = Color.White,
     primaryContainer = Color(0xFFDDE3FF), onPrimaryContainer = Color(0xFF0A1A66),
@@ -66,11 +56,14 @@ private val negro = darkColorScheme(
 )
 
 @Composable
-fun Tema(oscuro: Boolean, paleta: Int, content: @Composable () -> Unit) {
-    MaterialExpressiveTheme(colorScheme = PALETAS[paleta.coerceIn(PALETAS.indices)].let { (p, suave, fuerte) ->
-        if (oscuro) negro.copy(primary = suave, onPrimary = fuerte, primaryContainer = fuerte, onPrimaryContainer = suave)
-        else claro.copy(primary = p, primaryContainer = suave, onPrimaryContainer = fuerte)
-    }, motionScheme = MotionScheme.expressive(), content = content)
+fun Tema(oscuro: Boolean, paleta: Int, puro: Boolean, content: @Composable () -> Unit) {
+    val tono = PALETAS[paleta.coerceIn(PALETAS.indices)].tono
+    val esquema = when {
+        tono < 0f && !oscuro -> claro
+        tono < 0f -> if (puro) negro else esquemaPaleta(228f, true)
+        else -> esquemaPaleta(tono, oscuro).let { if (puro) it.negroPuro() else it }
+    }
+    MaterialExpressiveTheme(colorScheme = esquema, motionScheme = MotionScheme.expressive(), content = content)
 }
 
 /** Clic con efecto de resorte: la tarjeta se encoge al tocarla. */

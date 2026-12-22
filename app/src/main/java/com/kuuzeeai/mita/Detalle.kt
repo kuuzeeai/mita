@@ -180,9 +180,11 @@ private fun Extras(f: JSONObject, almacen: Almacen, ver: (String) -> Unit) {
         Column(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large).background(colores.surfaceContainerHigh).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             for (i in 0 until datos.length()) {
                 val par = datos.getJSONArray(i)
-                Row {
-                    Text(par.getString(0), Modifier.weight(1f), color = colores.onSurfaceVariant)
-                    Text(par.getString(1), Modifier.weight(1.5f), color = colores.onSurface, textAlign = TextAlign.End)
+                // Lo que ya sale en la tarjeta de arriba no se repite
+                if (par.getString(0) in listOf("Estado", "Temporadas", "Episodios", "Estudio")) continue
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(par.getString(0), color = colores.onSurfaceVariant)
+                    Text(if (par.getString(0) == "Emisión") corta(par.getString(1)) else par.getString(1), Modifier.weight(1f), color = colores.onSurface, textAlign = TextAlign.End)
                 }
             }
         }
@@ -203,4 +205,12 @@ private fun Etiqueta(texto: String) {
         texto, Modifier.clip(CircleShape).background(colores.primaryContainer).padding(horizontal = 12.dp, vertical = 6.dp),
         color = colores.onPrimaryContainer, style = MaterialTheme.typography.labelMedium,
     )
+}
+
+/** "7 abr 2013 – 28 sept 2013" → "abr – sept 2013", para que quepa en una línea. */
+private fun corta(t: String): String {
+    val s = t.replace(Regex("\\b\\d{1,2} (?=\\p{L}+\\.? \\d{4})"), "")
+    val p = s.split(" – ")
+    val anio = p[0].takeLast(4)
+    return if (p.size == 2 && p[1].endsWith(anio)) "${p[0].dropLast(4).trim()} – ${p[1]}" else s
 }
