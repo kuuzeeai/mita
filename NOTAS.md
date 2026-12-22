@@ -7,3 +7,4 @@ App Android para guardar animes vistos (galería, formulario con portada, buscad
 - 22 dic: + solo en Perfil, carnet como Jikai, pestaña Viendo (Viendo+Pendiente), detalle solo info (sin progreso). Sin probar.
 - 22 dic: "Pegar de Jikai" (ficha JSON del portapapeles, imágenes descargadas y guardadas), foto de atrás, galería y personajes en detalle. Permiso INTERNET solo para eso. Sin probar.
 - 22 dic: foto de atrás permite elegir de la galería traída de Jikai o del celular. Sin probar.
+- 22 dic: personajes/reparto redondos como Jikai; galería TMDB original a 1920 px (animes ya guardados: volver a pegar). Sin probar.

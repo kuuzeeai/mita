@@ -134,14 +134,19 @@ private fun Extras(f: JSONObject, almacen: Almacen, ver: (String) -> Unit) {
         LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             items(l.length()) { i ->
                 val p = l.getJSONObject(i)
-                Column(Modifier.width(100.dp)) {
-                    Box(Modifier.fillMaxWidth().aspectRatio(0.7f).clip(MaterialTheme.shapes.medium).background(colores.surfaceContainerHigh)) {
+                // Igual que en Jikai: foto redonda y textos centrados
+                Column(Modifier.width(92.dp), Arrangement.spacedBy(4.dp), Alignment.CenterHorizontally) {
+                    Box(Modifier.size(80.dp).clip(CircleShape).background(colores.surfaceContainerHigh)) {
                         val foto = p.optString("foto")
                         if (foto.isNotEmpty()) AsyncImage(almacen.foto(foto), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                     }
-                    Text(p.optString("nombre"), style = MaterialTheme.typography.labelMedium, color = colores.onBackground, maxLines = 2)
-                    for (linea in listOf(p.optString("rol"), p.optString("voz"))) if (linea.isNotEmpty())
-                        Text(linea, style = MaterialTheme.typography.labelSmall, color = colores.onSurfaceVariant, maxLines = 1)
+                    listOf(
+                        Triple(p.optString("nombre"), MaterialTheme.typography.labelMedium, colores.onBackground),
+                        Triple(p.optString("rol"), MaterialTheme.typography.labelSmall, colores.onSurfaceVariant),
+                        Triple(p.optString("voz"), MaterialTheme.typography.labelSmall, colores.primary),
+                    ).filter { it.first.isNotEmpty() }.forEach { (texto, estilo, color) ->
+                        Text(texto, style = estilo, color = color, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+                    }
                 }
             }
         }

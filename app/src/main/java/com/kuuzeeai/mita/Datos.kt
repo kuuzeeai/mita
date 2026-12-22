@@ -123,13 +123,13 @@ class Almacen(private val ctx: Context) {
         reducir(ImageDecoder.createSource(ctx.contentResolver, uri), prefijo, ancho)
 
     /** Descarga una imagen de internet y la deja guardada en el celular. */
-    fun bajar(direccion: String): String {
+    fun bajar(direccion: String, ancho: Int = 780): String {
         require(direccion.startsWith("https://"))
-        val con = URL(direccion).openConnection()
+        val con = URL(direccion.replace("/t/p/w780/", "/t/p/original/")).openConnection()
         con.connectTimeout = 10_000
         con.readTimeout = 15_000
         val bytes = con.getInputStream().use { it.readBytes() }
-        return reducir(ImageDecoder.createSource(ByteBuffer.wrap(bytes)), "p", 780)
+        return reducir(ImageDecoder.createSource(ByteBuffer.wrap(bytes)), "p", ancho)
     }
 
     private fun reducir(fuente: ImageDecoder.Source, prefijo: String, ancho: Int): String {
