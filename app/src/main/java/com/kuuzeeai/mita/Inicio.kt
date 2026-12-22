@@ -2,6 +2,9 @@
 
 package com.kuuzeeai.mita
 
+import androidx.compose.ui.BiasAlignment
+import org.json.JSONObject
+
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
@@ -33,30 +36,32 @@ import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import kotlinx.coroutines.delay
 
+/** Encuadre guardado de una foto de atrás (-1..1); centrada si no se ajustó. */
+fun posicion(extra: String, archivo: String): Pair<Float, Float> = runCatching {
+    val p = JSONObject(extra).getJSONObject("pos").getJSONArray(archivo)
+    p.getDouble(0).toFloat() to p.getDouble(1).toFloat()
+}.getOrDefault(0f to 0f)
+
 fun Anime.puntos() = nota.replace(',', '.').toFloatOrNull() ?: 0f
 
 /** Portada a tamaño completo; sin imagen muestra la inicial sobre un degradado. */
 @Composable
-fun Foto(a: Anime, almacen: Almacen, modifier: Modifier, atras: Boolean = false) {
-    val archivo = if (atras && a.fondo.isNotEmpty()) a.fondo else a.portada
+fun Foto(a: Anime, almacen: Almacen, modifier: Modifier, atras: Boolean = false, imagen: String? = null) {
+    val archivo = imagen ?: if (atras && a.fondo.isNotEmpty()) a.fondo else a.portada
+    val (x, y) = if (atras) posicion(a.extra, archivo) else 0f to 0f
     Box(modifier.background(Brush.linearGradient(listOf(Color(0xFF5B73E8), Color(0xFFB57BD9)))), Alignment.Center) {
         if (archivo.isEmpty()) Text(a.nombre.take(1).uppercase(), color = Color.White, style = MaterialTheme.typography.displayMedium)
-        else AsyncImage(almacen.foto(archivo), a.nombre, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, filterQuality = FilterQuality.High)
+        else AsyncImage(almacen.foto(archivo), a.nombre, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, alignment = BiasAlignment(x, y), filterQuality = FilterQuality.High)
     }
 }
 
-/** Tarjeta estilo Jikai: título dentro de la portada. */
+/** Tarjeta: solo la portada, con nota y favorito. */
 @Composable
 fun Poster(a: Anime, almacen: Almacen, modifier: Modifier, abrir: (Anime) -> Unit) {
     Box(modifier.tocable { abrir(a) }.aspectRatio(0.66f).clip(MaterialTheme.shapes.large)) {
         Foto(a, almacen, Modifier.fillMaxSize())
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.45f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.9f))))
         if (a.puntos() > 0) Pill(Modifier.align(Alignment.TopEnd).padding(6.dp), "★ ${a.nota}")
         if (a.favorito) Box(Modifier.align(Alignment.TopStart).padding(8.dp)) { Dibujo(Icono.CORAZON, Color(0xFFFF5C7A), 16.dp, true) }
-        Column(Modifier.align(Alignment.BottomStart).padding(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(a.nombre, color = Color.White, style = MaterialTheme.typography.labelLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Pill(texto = a.anio.ifEmpty { a.estado })
-        }
     }
 }
 

@@ -2,6 +2,11 @@
 
 package com.kuuzeeai.mita
 
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.draw.clipToBounds
+import kotlinx.coroutines.delay
+
 import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.BackHandler as BackHandlerFoto
@@ -43,13 +48,31 @@ fun Detalle(a: Anime, almacen: Almacen, volver: () -> Unit, editar: () -> Unit, 
     val ficha = remember(a.extra) { runCatching { JSONObject(a.extra) }.getOrNull() }
     var grande by remember(a.id) { mutableStateOf<String?>(null) }
     BackHandlerFoto(grande != null) { grande = null }
+    // La foto elegida primero y luego las de la galería, cada 2 segundos
+    val fotos = remember(a.fondo, a.extra, a.portada) {
+        val g = ficha?.optJSONArray("galeria")
+        (listOf(a.fondo) + (0 until (g?.length() ?: 0)).map { g!!.getString(it) })
+            .filter { it.isNotEmpty() }.distinct().ifEmpty { listOf(a.portada) }
+    }
+    var turno by remember(fotos) { mutableIntStateOf(0) }
+    LaunchedEffect(fotos) {
+        while (fotos.size > 1) {
+            delay(2000)
+            turno = (turno + 1) % fotos.size
+        }
+    }
 
     // El clickable vacío evita que los toques pasen a la pantalla de atrás
     Box(Modifier.fillMaxSize().background(colores.background).clickable(null, null) {}) {
         Column(Modifier.fillMaxSize().verticalScroll(scroll).navigationBarsPadding()) {
             Box(Modifier.fillMaxWidth().height(440.dp)) {
-                Foto(a, almacen, Modifier.fillMaxWidth().height(360.dp).graphicsLayer { translationY = scroll.value * 0.5f }, atras = true)
-                Box(Modifier.fillMaxWidth().height(360.dp).background(Brush.verticalGradient(0.7f to Color.Transparent, 1f to colores.background)))
+                // Recortado: la foto se mueve al deslizar sin salirse del degradado
+                Box(Modifier.fillMaxWidth().height(360.dp).clipToBounds()) {
+                    Crossfade(fotos[turno % fotos.size], Modifier.fillMaxSize().graphicsLayer { translationY = scroll.value * 0.5f }, tween(600), label = "fondo") {
+                        Foto(a, almacen, Modifier.fillMaxSize(), atras = true, imagen = it)
+                    }
+                    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.7f to Color.Transparent, 1f to colores.background)))
+                }
                 Row(Modifier.align(Alignment.BottomStart).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                     Foto(a, almacen, Modifier.width(130.dp).aspectRatio(0.68f).clip(MaterialTheme.shapes.large))
                     Column(Modifier.weight(1f).align(Alignment.Bottom)) {

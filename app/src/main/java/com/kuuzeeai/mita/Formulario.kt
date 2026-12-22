@@ -5,6 +5,11 @@ package com.kuuzeeai.mita
 import android.content.ClipboardManager
 import android.widget.Toast
 import org.json.JSONObject
+import org.json.JSONArray
+import android.graphics.BitmapFactory
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -66,7 +71,9 @@ fun Formulario(inicial: Anime, existe: Boolean, almacen: Almacen, cerrar: () -> 
             Toast.makeText(ctx, "Primero toca \"Copiar para Mita\" en Jikai", Toast.LENGTH_LONG).show()
             return
         }
+        val pos = runCatching { JSONObject(a.extra).optJSONObject("pos") }.getOrNull()
         a = conFicha(a, ficha)
+        if (pos != null) ficha.put("pos", pos)
         alcance.launch {
             bajando = "Descargando imágenes…"
             val (extra, fallos) = withContext(Dispatchers.IO) { bajarImagenes(ficha, almacen) }
@@ -100,7 +107,26 @@ fun Formulario(inicial: Anime, existe: Boolean, almacen: Almacen, cerrar: () -> 
             }
             Box(
                 Modifier.fillMaxWidth().tocable { if (galeria.isEmpty()) delCelular() else opciones = "fondo" }
-                    .aspectRatio(16 / 9f).clip(MaterialTheme.shapes.extraLarge).background(colores.surfaceContainerHigh),
+                    // Misma forma que en el detalle, para que el encuadre coincida
+                    .aspectRatio(LocalConfiguration.current.screenWidthDp / 360f).clip(MaterialTheme.shapes.extraLarge).background(colores.surfaceContainerHigh)
+                    .pointerInput(a.fondo) {
+                        if (a.fondo.isEmpty()) return@pointerInput
+                        val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                        BitmapFactory.decodeFile(almacen.foto(a.fondo).path, o)
+                        if (o.outWidth <= 0) return@pointerInput
+                        detectDragGestures { cambio, d ->
+                            cambio.consume()
+                            val escala = maxOf(size.width.toFloat() / o.outWidth, size.height.toFloat() / o.outHeight)
+                            val sobraX = o.outWidth * escala - size.width
+                            val sobraY = o.outHeight * escala - size.height
+                            val (x, y) = posicion(a.extra, a.fondo)
+                            a = a.copy(extra = conPosicion(
+                                a.extra, a.fondo,
+                                if (sobraX > 1f) (x - 2f * d.x / sobraX).coerceIn(-1f, 1f) else x,
+                                if (sobraY > 1f) (y - 2f * d.y / sobraY).coerceIn(-1f, 1f) else y,
+                            ))
+                        }
+                    },
                 Alignment.Center,
             ) {
                 if (a.fondo.isEmpty()) Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -108,6 +134,7 @@ fun Formulario(inicial: Anime, existe: Boolean, almacen: Almacen, cerrar: () -> 
                     Text("Foto de atrás", color = colores.onSurfaceVariant)
                 } else Foto(a, almacen, Modifier.fillMaxSize(), atras = true)
             }
+            if (a.fondo.isNotEmpty()) Text("Arrastra la foto para encuadrarla; tócala para cambiarla", style = MaterialTheme.typography.bodySmall, color = colores.onSurfaceVariant)
             Entrada(a.nombre, "Nombre") { a = a.copy(nombre = it) }
             Entrada(a.sinopsis, "Sinopsis", lineas = 4) { a = a.copy(sinopsis = it) }
             Text("Estado", style = MaterialTheme.typography.titleSmall, color = colores.onBackground)
@@ -167,6 +194,13 @@ fun Formulario(inicial: Anime, existe: Boolean, almacen: Almacen, cerrar: () -> 
         dismissButton = { TextButton({ confirmar = false }) { Text("Cancelar") } },
         title = { Text("¿Borrar ${inicial.nombre}?") },
     )
+}
+
+private fun conPosicion(extra: String, archivo: String, x: Float, y: Float): String {
+    val f = runCatching { JSONObject(extra) }.getOrElse { JSONObject() }
+    val pos = f.optJSONObject("pos") ?: JSONObject()
+    pos.put(archivo, JSONArray().put(x.toDouble()).put(y.toDouble()))
+    return f.put("pos", pos).toString()
 }
 
 /** Rellena los campos con la ficha copiada en Jikai (las fotos principales las eliges tú). */

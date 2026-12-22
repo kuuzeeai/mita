@@ -11,3 +11,4 @@ App Android para guardar animes vistos (galería, formulario con portada, buscad
 - 22 dic: foto de atrás más nítida (1920 px, JPEG 93, menos velo). Volver a elegirla en animes ya guardados. Sin probar.
 - 22 dic: portadas traídas de Jikai (elegir una o del celular). Sin probar.
 - 22 dic: perfil sin título, carnet tipo Nexos (tocar foto/nombre, engranaje→Ajustes: tema y copia), bola + flotante, horas vistas; la copia incluye nombre, foto, tema y fecha. Sin probar.
+- 22 dic: tarjetas sin título/año; foto de atrás se encuadra arrastrando (extra.pos) y en detalle rota con la galería cada 2 s; arreglado el corte al deslizar. Sin probar. Pendiente: horas exactas (Jikai copie minutos reales).
