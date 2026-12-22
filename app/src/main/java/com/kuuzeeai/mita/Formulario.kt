@@ -1,4 +1,4 @@
-@file:OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalLayoutApi::class)
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 
 package com.kuuzeeai.mita
 
@@ -20,6 +20,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import coil3.compose.AsyncImage
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -49,6 +51,13 @@ fun Formulario(inicial: Anime, existe: Boolean, almacen: Almacen, cerrar: () -> 
                 .onFailure { Toast.makeText(ctx, "No se pudo abrir la imagen", Toast.LENGTH_SHORT).show() }
         }
     }
+    var opciones by remember { mutableStateOf(false) }
+    // Fotos que llegaron con la ficha de Jikai
+    val deJikai = remember(a.extra) {
+        runCatching { JSONObject(a.extra).getJSONArray("galeria") }.getOrNull()
+            ?.let { g -> (0 until g.length()).map { g.getString(it) }.filter { it.isNotEmpty() } }.orEmpty()
+    }
+    fun delCelular() = elegirFondo.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
     fun pegar() {
         val texto = ctx.getSystemService(ClipboardManager::class.java).primaryClip?.getItemAt(0)?.text?.toString().orEmpty()
         val ficha = runCatching { JSONObject(texto) }.getOrNull()?.takeIf { it.optString("app") == "jikai" }
@@ -87,7 +96,7 @@ fun Formulario(inicial: Anime, existe: Boolean, almacen: Almacen, cerrar: () -> 
                 } else Foto(a, almacen, Modifier.fillMaxSize())
             }
             Box(
-                Modifier.fillMaxWidth().tocable { elegirFondo.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
+                Modifier.fillMaxWidth().tocable { if (deJikai.isEmpty()) delCelular() else opciones = true }
                     .aspectRatio(16 / 9f).clip(MaterialTheme.shapes.extraLarge).background(colores.surfaceContainerHigh),
                 Alignment.Center,
             ) {
@@ -120,6 +129,23 @@ fun Formulario(inicial: Anime, existe: Boolean, almacen: Almacen, cerrar: () -> 
             Entrada(a.episodios, "Episodios", numero = true) { a = a.copy(episodios = it) }
             Entrada(a.notas, "Notas personales", lineas = 2) { a = a.copy(notas = it) }
             if (existe) TextButton({ confirmar = true }, Modifier.align(Alignment.CenterHorizontally)) { Text("Borrar anime", color = Color(0xFFC4284A)) }
+        }
+    }
+    if (opciones) ModalBottomSheet({ opciones = false }) {
+        Column(
+            Modifier.verticalScroll(rememberScrollState()).padding(16.dp, 0.dp, 16.dp, 24.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Text("Foto de atrás", style = MaterialTheme.typography.titleLargeEmphasized)
+            OutlinedButton({ opciones = false; delCelular() }, Modifier.fillMaxWidth()) { Text("Elegir de mi celular") }
+            deJikai.forEach { nombre ->
+                AsyncImage(
+                    almacen.foto(nombre), null,
+                    Modifier.fillMaxWidth().aspectRatio(16 / 9f).clip(MaterialTheme.shapes.large)
+                        .clickable { a = a.copy(fondo = nombre); opciones = false },
+                    contentScale = ContentScale.Crop,
+                )
+            }
         }
     }
     if (confirmar) AlertDialog(
