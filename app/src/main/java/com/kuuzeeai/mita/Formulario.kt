@@ -2,7 +2,9 @@
 
 package com.kuuzeeai.mita
 
+import android.content.ClipboardManager
 import android.widget.Toast
+import org.json.JSONObject
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -39,16 +41,41 @@ fun Formulario(inicial: Anime, existe: Boolean, almacen: Almacen, cerrar: () -> 
                 .onFailure { Toast.makeText(ctx, "No se pudo abrir la imagen", Toast.LENGTH_SHORT).show() }
         }
     }
+    var bajando by remember { mutableStateOf("") }
+    val elegirFondo = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) alcance.launch {
+            runCatching { withContext(Dispatchers.IO) { almacen.importar(uri, ancho = 1280) } }
+                .onSuccess { a = a.copy(fondo = it) }
+                .onFailure { Toast.makeText(ctx, "No se pudo abrir la imagen", Toast.LENGTH_SHORT).show() }
+        }
+    }
+    fun pegar() {
+        val texto = ctx.getSystemService(ClipboardManager::class.java).primaryClip?.getItemAt(0)?.text?.toString().orEmpty()
+        val ficha = runCatching { JSONObject(texto) }.getOrNull()?.takeIf { it.optString("app") == "jikai" }
+        if (ficha == null) {
+            Toast.makeText(ctx, "Primero toca \"Copiar para Mita\" en Jikai", Toast.LENGTH_LONG).show()
+            return
+        }
+        a = conFicha(a, ficha)
+        alcance.launch {
+            bajando = "Descargando imágenes…"
+            val (extra, fallos) = withContext(Dispatchers.IO) { bajarImagenes(ficha, almacen) }
+            a = a.copy(extra = extra)
+            bajando = ""
+            if (fallos > 0) Toast.makeText(ctx, "$fallos imágenes no se pudieron descargar", Toast.LENGTH_LONG).show()
+        }
+    }
     Column(Modifier.fillMaxSize().background(colores.background).clickable(null, null) {}.statusBarsPadding().navigationBarsPadding().imePadding()) {
         Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(cerrar) { Dibujo(Icono.CERRAR, tam = 18.dp) }
             Text(if (existe) "Editar" else "Nuevo anime", Modifier.weight(1f).padding(start = 8.dp), style = MaterialTheme.typography.titleLargeEmphasized, color = colores.onBackground)
-            Button({
+            Button(enabled = bajando.isEmpty(), onClick = {
                 if (a.nombre.isBlank()) Toast.makeText(ctx, "Falta el nombre", Toast.LENGTH_SHORT).show()
                 else guardar(a.copy(nombre = a.nombre.trim()))
             }) { Text("Guardar") }
         }
         Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp, 0.dp, 16.dp, 32.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            FilledTonalButton({ pegar() }, Modifier.fillMaxWidth(), enabled = bajando.isEmpty()) { Text(bajando.ifEmpty { "Pegar de Jikai" }) }
             Box(
                 Modifier.align(Alignment.CenterHorizontally).tocable { elegir.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
                     .width(150.dp).aspectRatio(0.68f).clip(MaterialTheme.shapes.extraLarge).background(colores.surfaceContainerHigh),
@@ -58,6 +85,16 @@ fun Formulario(inicial: Anime, existe: Boolean, almacen: Almacen, cerrar: () -> 
                     Dibujo(Icono.MAS, colores.primary)
                     Text("Portada", color = colores.onSurfaceVariant)
                 } else Foto(a, almacen, Modifier.fillMaxSize())
+            }
+            Box(
+                Modifier.fillMaxWidth().tocable { elegirFondo.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
+                    .aspectRatio(16 / 9f).clip(MaterialTheme.shapes.extraLarge).background(colores.surfaceContainerHigh),
+                Alignment.Center,
+            ) {
+                if (a.fondo.isEmpty()) Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Dibujo(Icono.MAS, colores.primary)
+                    Text("Foto de atrás", color = colores.onSurfaceVariant)
+                } else Foto(a, almacen, Modifier.fillMaxSize(), atras = true)
             }
             Entrada(a.nombre, "Nombre") { a = a.copy(nombre = it) }
             Entrada(a.sinopsis, "Sinopsis", lineas = 4) { a = a.copy(sinopsis = it) }
@@ -91,6 +128,30 @@ fun Formulario(inicial: Anime, existe: Boolean, almacen: Almacen, cerrar: () -> 
         dismissButton = { TextButton({ confirmar = false }) { Text("Cancelar") } },
         title = { Text("¿Borrar ${inicial.nombre}?") },
     )
+}
+
+/** Rellena los campos con la ficha copiada en Jikai (las fotos principales las eliges tú). */
+private fun conFicha(a: Anime, f: JSONObject): Anime {
+    val datos = f.optJSONArray("datos")
+    val mapa = (0 until (datos?.length() ?: 0)).associate { datos!!.getJSONArray(it).let { p -> p.getString(0) to p.getString(1) } }
+    val generos = f.optJSONArray("generos")
+    return a.copy(
+        nombre = f.optString("nombre"), sinopsis = f.optString("sinopsis"), nota = f.optString("nota"),
+        generos = (0 until (generos?.length() ?: 0)).joinToString(", ") { generos!!.getString(it) },
+        anio = Regex("(19|20)[0-9]{2}").find(mapa["Emisión"] ?: mapa["Temporada"] ?: "")?.value.orEmpty(),
+        estudio = mapa["Estudio"].orEmpty(), temporadas = mapa["Temporadas"].orEmpty(), episodios = mapa["Episodios"].orEmpty(),
+    )
+}
+
+/** Cambia cada dirección de imagen por el archivo descargado. Devuelve la ficha y cuántas fallaron. */
+private fun bajarImagenes(f: JSONObject, almacen: Almacen): Pair<String, Int> {
+    var fallos = 0
+    fun bajar(u: String) = if (u.isEmpty()) "" else runCatching { almacen.bajar(u) }.getOrElse { fallos++; "" }
+    f.optJSONArray("galeria")?.let { g -> for (i in 0 until g.length()) g.put(i, bajar(g.getString(i))) }
+    for (clave in listOf("personajes", "reparto")) f.optJSONArray(clave)?.let { l ->
+        for (i in 0 until l.length()) l.getJSONObject(i).let { it.put("foto", bajar(it.optString("foto"))) }
+    }
+    return f.toString() to fallos
 }
 
 @Composable

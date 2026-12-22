@@ -2,6 +2,16 @@
 
 package com.kuuzeeai.mita
 
+import android.content.Intent
+import android.net.Uri
+import androidx.activity.compose.BackHandler as BackHandlerFoto
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextAlign
+import coil3.compose.AsyncImage
+import org.json.JSONObject
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
@@ -30,17 +40,24 @@ fun Detalle(a: Anime, almacen: Almacen, volver: () -> Unit, editar: () -> Unit, 
     val scroll = rememberScrollState()
     val latido = remember { Animatable(1f) }
     val alcance = rememberCoroutineScope()
+    val ficha = remember(a.extra) { runCatching { JSONObject(a.extra) }.getOrNull() }
+    var grande by remember(a.id) { mutableStateOf<String?>(null) }
+    BackHandlerFoto(grande != null) { grande = null }
 
     // El clickable vacío evita que los toques pasen a la pantalla de atrás
     Box(Modifier.fillMaxSize().background(colores.background).clickable(null, null) {}) {
         Column(Modifier.fillMaxSize().verticalScroll(scroll).navigationBarsPadding()) {
-            Box(Modifier.fillMaxWidth().height(460.dp)) {
-                Foto(a, almacen, Modifier.fillMaxSize().graphicsLayer { translationY = scroll.value * 0.5f })
-                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.5f to Color.Transparent, 1f to colores.background)))
-                Text(
-                    a.nombre, Modifier.align(Alignment.BottomStart).padding(16.dp), color = colores.onBackground,
-                    style = MaterialTheme.typography.headlineMediumEmphasized, maxLines = 3, overflow = TextOverflow.Ellipsis,
-                )
+            Box(Modifier.fillMaxWidth().height(440.dp)) {
+                Foto(a, almacen, Modifier.fillMaxWidth().height(360.dp).graphicsLayer { translationY = scroll.value * 0.5f }, atras = true)
+                Box(Modifier.fillMaxWidth().height(360.dp).background(Brush.verticalGradient(0.45f to Color.Transparent, 1f to colores.background)))
+                Row(Modifier.align(Alignment.BottomStart).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Foto(a, almacen, Modifier.width(130.dp).aspectRatio(0.68f).clip(MaterialTheme.shapes.large))
+                    Column(Modifier.weight(1f).align(Alignment.Bottom)) {
+                        Text(a.nombre, color = colores.onBackground, style = MaterialTheme.typography.headlineSmallEmphasized, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                        val alt = ficha?.optString("alt").orEmpty()
+                        if (alt.isNotEmpty()) Text(alt, color = colores.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium, maxLines = 2)
+                    }
+                }
             }
             Column(Modifier.background(colores.background).padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 Surface(shape = MaterialTheme.shapes.extraLarge, color = colores.surfaceContainer) {
@@ -67,6 +84,7 @@ fun Detalle(a: Anime, almacen: Almacen, volver: () -> Unit, editar: () -> Unit, 
                     Text("Mis notas", style = MaterialTheme.typography.titleMediumEmphasized, color = colores.onBackground)
                     Text(a.notas, color = colores.onSurfaceVariant)
                 }
+                if (ficha != null) Extras(ficha, almacen) { grande = it }
                 Spacer(Modifier.height(24.dp))
             }
         }
@@ -85,7 +103,69 @@ fun Detalle(a: Anime, almacen: Almacen, volver: () -> Unit, editar: () -> Unit, 
             }
             BotonRedondo(Icono.LAPIZ, alTocar = editar)
         }
+        grande?.let { nombre ->
+            Box(Modifier.fillMaxSize().background(Color.Black).clickable { grande = null }, Alignment.Center) {
+                AsyncImage(almacen.foto(nombre), null, Modifier.fillMaxWidth(), contentScale = ContentScale.FillWidth)
+            }
+        }
     }
+}
+
+@Composable
+private fun Extras(f: JSONObject, almacen: Almacen, ver: (String) -> Unit) {
+    val colores = MaterialTheme.colorScheme
+    val ctx = LocalContext.current
+    @Composable fun titulo(t: String) = Text(t, style = MaterialTheme.typography.titleMediumEmphasized, color = colores.onBackground)
+    fun textos(k: String) = f.optJSONArray(k)?.let { l -> (0 until l.length()).map { l.getString(it) } }.orEmpty()
+
+    val galeria = textos("galeria").filter { it.isNotEmpty() }
+    if (galeria.isNotEmpty()) {
+        titulo("Galería")
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(galeria) {
+                AsyncImage(almacen.foto(it), null, Modifier.height(140.dp).aspectRatio(16 / 9f).clip(MaterialTheme.shapes.medium).clickable { ver(it) }, contentScale = ContentScale.Crop)
+            }
+        }
+    }
+    for ((clave, nombre) in listOf("personajes" to "Personajes y voces", "reparto" to "Reparto")) {
+        val l = f.optJSONArray(clave) ?: continue
+        if (l.length() == 0) continue
+        titulo(nombre)
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            items(l.length()) { i ->
+                val p = l.getJSONObject(i)
+                Column(Modifier.width(100.dp)) {
+                    Box(Modifier.fillMaxWidth().aspectRatio(0.7f).clip(MaterialTheme.shapes.medium).background(colores.surfaceContainerHigh)) {
+                        val foto = p.optString("foto")
+                        if (foto.isNotEmpty()) AsyncImage(almacen.foto(foto), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                    }
+                    Text(p.optString("nombre"), style = MaterialTheme.typography.labelMedium, color = colores.onBackground, maxLines = 2)
+                    for (linea in listOf(p.optString("rol"), p.optString("voz"))) if (linea.isNotEmpty())
+                        Text(linea, style = MaterialTheme.typography.labelSmall, color = colores.onSurfaceVariant, maxLines = 1)
+                }
+            }
+        }
+    }
+    val datos = f.optJSONArray("datos")
+    if (datos != null && datos.length() > 0) {
+        titulo("Información")
+        Column(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large).background(colores.surfaceContainerHigh).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            for (i in 0 until datos.length()) {
+                val par = datos.getJSONArray(i)
+                Row {
+                    Text(par.getString(0), Modifier.weight(1f), color = colores.onSurfaceVariant)
+                    Text(par.getString(1), Modifier.weight(1.5f), color = colores.onSurface, textAlign = TextAlign.End)
+                }
+            }
+        }
+    }
+    val relacionados = textos("relacionados")
+    if (relacionados.isNotEmpty()) {
+        titulo("Relacionados")
+        relacionados.forEach { Text(it, color = colores.onSurfaceVariant) }
+    }
+    val trailer = f.optString("trailer")
+    if (trailer.startsWith("https://")) Button({ runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(trailer))) } }) { Text("Ver tráiler") }
 }
 
 @Composable

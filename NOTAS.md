@@ -5,3 +5,4 @@ App Android para guardar animes vistos (galería, formulario con portada, buscad
 - 22 dic: falló el build por 429 de Maven Central. Reescrita en Kotlin, sin probar.
 - 22 dic: rediseño completo (sin título, + pequeño, animaciones, favoritos, progreso, respaldo). Sin compilar ni probar.
 - 22 dic: + solo en Perfil, carnet como Jikai, pestaña Viendo (Viendo+Pendiente), detalle solo info (sin progreso). Sin probar.
+- 22 dic: "Pegar de Jikai" (ficha JSON del portapapeles, imágenes descargadas y guardadas), foto de atrás, galería y personajes en detalle. Permiso INTERNET solo para eso. Sin probar.

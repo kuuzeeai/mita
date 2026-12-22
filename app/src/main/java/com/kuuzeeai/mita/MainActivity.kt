@@ -162,13 +162,13 @@ fun App(almacen: Almacen) {
                             cerrar = { editando = null },
                             guardar = { n ->
                                 if (cambiar(n)) {
-                                    if (a.portada != n.portada && a.portada.isNotEmpty()) almacen.foto(a.portada).delete()
+                                    (a.archivos() - n.archivos()).forEach { almacen.foto(it).delete() }
                                     editando = null
                                 }
                             },
                             borrar = {
                                 if (persistir(lista.filter { it.id != a.id })) {
-                                    if (a.portada.isNotEmpty()) almacen.foto(a.portada).delete()
+                                    a.archivos().forEach { almacen.foto(it).delete() }
                                     editando = null
                                     detalle = null
                                 }

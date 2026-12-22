@@ -36,10 +36,11 @@ fun Anime.puntos() = nota.replace(',', '.').toFloatOrNull() ?: 0f
 
 /** Portada a tamaño completo; sin imagen muestra la inicial sobre un degradado. */
 @Composable
-fun Foto(a: Anime, almacen: Almacen, modifier: Modifier) {
+fun Foto(a: Anime, almacen: Almacen, modifier: Modifier, atras: Boolean = false) {
+    val archivo = if (atras && a.fondo.isNotEmpty()) a.fondo else a.portada
     Box(modifier.background(Brush.linearGradient(listOf(Color(0xFF5B73E8), Color(0xFFB57BD9)))), Alignment.Center) {
-        if (a.portada.isEmpty()) Text(a.nombre.take(1).uppercase(), color = Color.White, style = MaterialTheme.typography.displayMedium)
-        else AsyncImage(almacen.foto(a.portada), a.nombre, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+        if (archivo.isEmpty()) Text(a.nombre.take(1).uppercase(), color = Color.White, style = MaterialTheme.typography.displayMedium)
+        else AsyncImage(almacen.foto(archivo), a.nombre, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
     }
 }
 
@@ -84,7 +85,7 @@ private fun Carrusel(lista: List<Anime>, almacen: Almacen, abrir: (Anime) -> Uni
                 Foto(a, almacen, Modifier.fillMaxSize().graphicsLayer {
                     // Paralaje: el fondo se mueve más lento que la página
                     translationX = ((pager.currentPage - pagina) + pager.currentPageOffsetFraction) * size.width * 0.4f
-                })
+                }, atras = true)
                 Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
                     0f to colores.background.copy(alpha = 0.75f), 0.18f to Color.Transparent, 0.5f to Color.Transparent, 1f to colores.background,
                 )))

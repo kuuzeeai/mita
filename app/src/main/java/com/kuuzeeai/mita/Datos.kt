@@ -8,6 +8,8 @@ import android.util.AtomicFile
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.net.URL
+import java.nio.ByteBuffer
 import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
@@ -17,7 +19,13 @@ data class Anime(
     val estado: String = "Visto", val nota: String = "", val anio: String = "", val estudio: String = "",
     val temporadas: String = "", val episodios: String = "", val notas: String = "", val portada: String = "",
     val visto: Int = 0, val favorito: Boolean = false,
+    val fondo: String = "",
+    /** JSON con lo pegado desde Jikai: datos, personajes, galería... */
+    val extra: String = "",
 ) {
+    /** Todas las imágenes guardadas que usa este anime. */
+    fun archivos() = (listOf(portada, fondo) + Regex("p_[0-9]+\\.jpg").findAll(extra).map { it.value }).filter { it.isNotEmpty() }.toSet()
+
     fun listaGeneros() = generos.split(',').map { it.trim() }.filter { it.isNotEmpty() }
 }
 
@@ -45,7 +53,7 @@ class Almacen(private val ctx: Context) {
                 o.getLong("id"), o.getString("nombre"), o.optString("sinopsis"), o.optString("generos"),
                 o.optString("estado", "Visto"), o.optString("nota"), o.optString("anio"), o.optString("estudio"),
                 o.optString("temporadas"), o.optString("episodios"), o.optString("notas"), o.optString("portada"),
-                o.optInt("visto"), o.optBoolean("favorito"),
+                o.optInt("visto"), o.optBoolean("favorito"), o.optString("fondo"), o.optString("extra"),
             )
         }
     }
@@ -57,7 +65,7 @@ class Almacen(private val ctx: Context) {
                 JSONObject().put("id", it.id).put("nombre", it.nombre).put("sinopsis", it.sinopsis)
                     .put("generos", it.generos).put("estado", it.estado).put("nota", it.nota).put("anio", it.anio)
                     .put("estudio", it.estudio).put("temporadas", it.temporadas).put("episodios", it.episodios)
-                    .put("notas", it.notas).put("portada", it.portada).put("visto", it.visto).put("favorito", it.favorito)
+                    .put("notas", it.notas).put("portada", it.portada).put("visto", it.visto).put("favorito", it.favorito).put("fondo", it.fondo).put("extra", it.extra)
             )
         }
         val salida = archivo.startWrite()
@@ -77,13 +85,13 @@ class Almacen(private val ctx: Context) {
     /** Borra portadas que ningún anime usa (formularios cancelados). */
     fun limpiar(lista: List<Anime>) {
         if (lista.isEmpty()) return
-        val usadas = lista.map { it.portada }.toSet()
+        val usadas = lista.flatMap { it.archivos() }.toSet()
         ctx.filesDir.listFiles()?.filter { patronFoto.matches(it.name) && it.name !in usadas }?.forEach { it.delete() }
     }
 
     fun exportar(uri: Uri, lista: List<Anime>) {
         ZipOutputStream(ctx.contentResolver.openOutputStream(uri, "wt")!!).use { zip ->
-            (listOf("animes.json") + lista.map { it.portada }.filter { it.isNotEmpty() }).forEach { n ->
+            (listOf("animes.json") + lista.flatMap { it.archivos() }).forEach { n ->
                 val f = foto(n)
                 if (f.exists()) {
                     zip.putNextEntry(ZipEntry(n))
@@ -111,12 +119,25 @@ class Almacen(private val ctx: Context) {
     }
 
     /** Copia la imagen elegida, reducida a 600 px de ancho, y devuelve el nombre del archivo. */
-    fun importar(uri: Uri, prefijo: String = "p"): String {
-        val bmp = ImageDecoder.decodeBitmap(ImageDecoder.createSource(ctx.contentResolver, uri)) { d, info, _ ->
+    fun importar(uri: Uri, prefijo: String = "p", ancho: Int = 600): String =
+        reducir(ImageDecoder.createSource(ctx.contentResolver, uri), prefijo, ancho)
+
+    /** Descarga una imagen de internet y la deja guardada en el celular. */
+    fun bajar(direccion: String): String {
+        require(direccion.startsWith("https://"))
+        val con = URL(direccion).openConnection()
+        con.connectTimeout = 10_000
+        con.readTimeout = 15_000
+        val bytes = con.getInputStream().use { it.readBytes() }
+        return reducir(ImageDecoder.createSource(ByteBuffer.wrap(bytes)), "p", 780)
+    }
+
+    private fun reducir(fuente: ImageDecoder.Source, prefijo: String, ancho: Int): String {
+        val bmp = ImageDecoder.decodeBitmap(fuente) { d, info, _ ->
             val w = info.size.width
-            if (w > 600) d.setTargetSize(600, (info.size.height * 600L / w).toInt().coerceAtLeast(1))
+            if (w > ancho) d.setTargetSize(ancho, (info.size.height * ancho.toLong() / w).toInt().coerceAtLeast(1))
         }
-        val nombre = "${prefijo}_${System.currentTimeMillis()}.jpg"
+        val nombre = "${prefijo}_${System.nanoTime()}.jpg"
         foto(nombre).outputStream().use { bmp.compress(Bitmap.CompressFormat.JPEG, 85, it) }
         return nombre
     }
