@@ -110,7 +110,7 @@ fun Detalle(a: Anime, almacen: Almacen, volver: () -> Unit, editar: () -> Unit, 
                         maxLines = if (abierta) Int.MAX_VALUE else 5,
                         onTextLayout = { if (!abierta) larga = it.hasVisualOverflow },
                     )
-                    if (larga) TextButton({ abierta = !abierta }) { Text(if (abierta) "Ver menos" else "Ver más") }
+                    if (larga) TextButton({ abierta = !abierta }, contentPadding = PaddingValues(0.dp)) { Text(if (abierta) "Ver menos" else "Ver más") }
                 }
                 if (a.notas.isNotBlank()) Column {
                     Text("Mis notas", style = MaterialTheme.typography.titleMediumEmphasized, color = colores.onBackground)

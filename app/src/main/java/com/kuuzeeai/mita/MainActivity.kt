@@ -92,7 +92,7 @@ fun App(almacen: Almacen) {
                         0 -> Inicio(lista, almacen, abrir, { estreno = it }) { tab = 3 }
                         1 -> Buscar(lista, almacen, busqueda, abrir) { estreno = it }
                         2 -> Viendo(lista, almacen, abrir)
-                        else -> Perfil(lista, almacen, alAgregar = { nuevo() }, alAjustes = { ajustes = true })
+                        else -> Perfil(lista, almacen, alAgregar = { nuevo() }, alAjustes = { ajustes = true }, abrir = abrir, atrasLibre = detalle == null && editando == null)
                     }
                 }
             }

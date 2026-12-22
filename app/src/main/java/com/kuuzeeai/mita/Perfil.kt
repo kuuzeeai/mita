@@ -2,6 +2,11 @@
 
 package com.kuuzeeai.mita
 
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.runtime.saveable.rememberSaveable
 import android.content.Context
 import android.net.Uri
 import android.widget.Toast
@@ -170,7 +175,7 @@ private fun Dato(valor: String, nombre: String, color: Color, tinta: Color, modi
 @Composable
 fun Perfil(
     lista: List<Anime>, almacen: Almacen, alAgregar: () -> Unit, alAjustes: () -> Unit,
-) {
+, abrir: (Anime) -> Unit, atrasLibre: Boolean) {
     val ctx = LocalContext.current
     val colores = MaterialTheme.colorScheme
     val alcance = rememberCoroutineScope()
@@ -198,6 +203,13 @@ fun Perfil(
     val horas = contados.sumOf { it.capitulos() * minutos(it) } / 60
     fun cuenta(e: String) = lista.count { it.estado == e }.toString()
 
+    var verVistos by rememberSaveable { mutableStateOf(false) }
+    if (verVistos) {
+        BackHandler(atrasLibre) { verVistos = false }
+        Vistos(lista, almacen, abrir) { verVistos = false }
+        return
+    }
+
     Box(Modifier.fillMaxSize()) {
         Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).statusBarsPadding().padding(bottom = 180.dp),
@@ -213,7 +225,7 @@ fun Perfil(
                 )
                 Dato("$horas h", "horas vistas", colores.primaryContainer, colores.onPrimaryContainer, lado.fillMaxWidth())
                 Row(lado, Arrangement.spacedBy(10.dp)) {
-                    Dato(cuenta("Visto"), "animes vistos", colores.secondaryContainer, colores.onSecondaryContainer, Modifier.weight(1f))
+                    Dato(cuenta("Visto"), "animes vistos", colores.secondaryContainer, colores.onSecondaryContainer, Modifier.weight(1f).tocable { verVistos = true })
                     Dato("$capitulos", "episodios", colores.secondaryContainer, colores.onSecondaryContainer, Modifier.weight(1f))
                 }
                 Row(lado, Arrangement.spacedBy(10.dp)) {
@@ -242,5 +254,24 @@ fun Perfil(
             },
             dismissButton = { TextButton({ editando = false }) { Text("Cancelar") } },
         )
+    }
+}
+
+/** Todo lo marcado como Visto. */
+@Composable
+private fun Vistos(lista: List<Anime>, almacen: Almacen, abrir: (Anime) -> Unit, volver: () -> Unit) {
+    val vistos = lista.filter { it.estado == "Visto" }.sortedByDescending { it.id }
+    val colores = MaterialTheme.colorScheme
+    LazyVerticalGrid(
+        GridCells.Fixed(Opc.columnas), Modifier.fillMaxSize().statusBarsPadding(), contentPadding = PaddingValues(12.dp, 8.dp, 12.dp, 110.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        item(key = "titulo", span = { GridItemSpan(maxLineSpan) }) {
+            Row(Modifier.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                BotonRedondo(Icono.ATRAS, alTocar = volver)
+                Text("Animes vistos · ${vistos.size}", Modifier.padding(start = 12.dp), style = MaterialTheme.typography.titleLarge, color = colores.onBackground)
+            }
+        }
+        items(vistos, key = { it.id }) { Poster(it, almacen, Modifier.fillMaxWidth(), abrir) }
     }
 }

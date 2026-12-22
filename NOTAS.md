@@ -24,3 +24,4 @@ App Android para guardar animes vistos (galería, formulario con portada, buscad
 - 22 dic: botón Actualizar en detalle (suma temporadas vía secuelas de AniList, refresca galería/portadas/reparto; no toca nota, estado ni fotos elegidas). Sin probar.
 - 22 dic: Actualizar pasó al formulario de edición; EnVivo pone al día series en emisión al abrir (cada 3 h), cuenta solo lo emitido y muestra próximo episodio. Sin probar.
 - 22 dic: series agrupadas como en Jikai (abrir/guardar trae todas las temporadas; búsqueda y estrenos no repiten). Las ya guardadas por separado no se unen solas. Sin probar.
+- 22 dic: "Ver más" alineado; tocar "animes vistos" en Perfil abre su lista. Sin probar.
