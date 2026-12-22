@@ -193,9 +193,9 @@ fun Perfil(
                 .onFailure { Toast.makeText(ctx, "No se pudo abrir la imagen", Toast.LENGTH_SHORT).show() }
         }
     }
-    val vistos = lista.filter { it.estado == "Visto" }
-    val capitulos = vistos.sumOf { it.episodios.toIntOrNull() ?: 0 }
-    val horas = vistos.sumOf { (it.episodios.toIntOrNull() ?: 0) * minutos(it) } / 60
+    val contados = lista.filter { it.estado == "Visto" || it.estado == "Viendo" }
+    val capitulos = contados.sumOf { it.episodios.toIntOrNull() ?: 0 }
+    val horas = contados.sumOf { (it.episodios.toIntOrNull() ?: 0) * minutos(it) } / 60
     fun cuenta(e: String) = lista.count { it.estado == e }.toString()
 
     Box(Modifier.fillMaxSize()) {

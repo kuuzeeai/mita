@@ -116,7 +116,7 @@ fun App(almacen: Almacen) {
                 }
                 Glass(backdrop) {
                     Box(
-                        Modifier.tocable { tab = 1 }.size(56.dp).background(colores.primary.copy(alpha = if (tab == 1) 0.14f else 0f), CircleShape),
+                        Modifier.tocable { tab = 1; busqueda.teclado++ }.size(56.dp).background(colores.primary.copy(alpha = if (tab == 1) 0.14f else 0f), CircleShape),
                         Alignment.Center,
                     ) { Dibujo(Icono.LUPA, if (tab == 1) colores.primary else colores.onSurface) }
                 }

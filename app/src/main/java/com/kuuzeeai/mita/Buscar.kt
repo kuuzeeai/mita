@@ -2,6 +2,14 @@
 
 package com.kuuzeeai.mita
 
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.FocusRequester
+import kotlinx.coroutines.delay
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -33,6 +41,7 @@ class EstadoBusqueda {
     var anios by mutableStateOf(setOf<String>())
     var estudios by mutableStateOf(setOf<String>())
     var soloFavoritos by mutableStateOf(false)
+    var teclado by mutableIntStateOf(0)
     val activos get() = estados.size + generos.size + anios.size + estudios.size + if (soloFavoritos) 1 else 0
 
     fun limpiar() {
@@ -58,6 +67,15 @@ private fun ordenar(l: List<Anime>, orden: String) = when (orden) {
 fun Buscar(lista: List<Anime>, almacen: Almacen, e: EstadoBusqueda, abrir: (Anime) -> Unit) {
     val foco = LocalFocusManager.current
     var hoja by remember { mutableStateOf(false) }
+    val campo = remember { FocusRequester() }
+    val control = LocalSoftwareKeyboardController.current
+    val rejilla = rememberLazyGridState()
+    LaunchedEffect(e.teclado) {
+        rejilla.scrollToItem(0)
+        delay(350)
+        runCatching { campo.requestFocus() }
+        control?.show()
+    }
     val entradas = remember(lista) { lista.map { SearchEntry(it) } }
     val grupo = entradas.filter { e.pasa(it.anime) }
     val resultado = if (e.texto.isBlank()) SearchResult(ordenar(grupo.map { it.anime }, e.orden), true, 1f)
@@ -65,7 +83,7 @@ fun Buscar(lista: List<Anime>, almacen: Almacen, e: EstadoBusqueda, abrir: (Anim
     val colores = MaterialTheme.colorScheme
 
     LazyVerticalGrid(
-        GridCells.Fixed(Opc.columnas), Modifier.fillMaxSize().statusBarsPadding().imePadding(),
+        GridCells.Fixed(Opc.columnas), Modifier.fillMaxSize().statusBarsPadding().imePadding(), state = rejilla,
         contentPadding = PaddingValues(8.dp, 8.dp, 8.dp, 110.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -89,7 +107,7 @@ fun Buscar(lista: List<Anime>, almacen: Almacen, e: EstadoBusqueda, abrir: (Anim
                         focusedBorderColor = colores.primary.copy(alpha = 0.5f),
                         unfocusedBorderColor = colores.outlineVariant,
                     ),
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.weight(1f).focusRequester(campo),
                 )
                 Surface(
                     onClick = { foco.clearFocus(); hoja = true },
@@ -117,17 +135,18 @@ fun Buscar(lista: List<Anime>, almacen: Almacen, e: EstadoBusqueda, abrir: (Anim
         items(resultado.animes, key = { it.id }) { Poster(it, almacen, Modifier.animateItem().fillMaxWidth(), abrir) }
     }
 
-    if (hoja) ModalBottomSheet({ hoja = false }) {
-        Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp, 0.dp, 16.dp, 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    if (hoja) ModalBottomSheet({ hoja = false }, containerColor = colores.background) {
+        Column(Modifier.fondoVivo().verticalScroll(rememberScrollState()).padding(16.dp, 0.dp, 16.dp, 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text("Filtros", Modifier.padding(start = 8.dp), style = MaterialTheme.typography.headlineMedium, color = colores.onBackground)
             Grupo("Ordenar", ORDENES, setOf(e.orden)) { e.orden = it }
             Grupo("Estado", ESTADOS, e.estados) { e.estados = alternar(e.estados, it) }
             Grupo("Géneros", lista.flatMap { it.listaGeneros() }.distinct().sorted(), e.generos) { e.generos = alternar(e.generos, it) }
             Grupo("Año", lista.map { it.anio }.filter { it.isNotEmpty() }.distinct().sortedDescending(), e.anios) { e.anios = alternar(e.anios, it) }
             Grupo("Estudio", lista.map { it.estudio.trim() }.filter { it.isNotEmpty() }.distinct().sorted(), e.estudios) { e.estudios = alternar(e.estudios, it) }
-            FilterChip(e.soloFavoritos, { e.soloFavoritos = !e.soloFavoritos }, { Text("Solo favoritos") })
+            Grupo("Favoritos", listOf("Solo favoritos"), if (e.soloFavoritos) setOf("Solo favoritos") else emptySet()) { e.soloFavoritos = !e.soloFavoritos }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton({ e.limpiar() }, Modifier.weight(1f)) { Text("Limpiar") }
-                Button({ hoja = false }, Modifier.weight(1f)) { Text("Ver ${resultado.animes.size}") }
+                FilledTonalButton({ e.limpiar() }, Modifier.weight(1f).height(56.dp)) { Text("Limpiar") }
+                Button({ hoja = false }, Modifier.weight(1f).height(56.dp)) { Text("Ver ${resultado.animes.size}") }
             }
         }
     }
@@ -138,10 +157,21 @@ private fun alternar(s: Set<String>, v: String) = if (v in s) s - v else s + v
 @Composable
 private fun Grupo(titulo: String, opciones: List<String>, marcadas: Set<String>, tocar: (String) -> Unit) {
     if (opciones.isEmpty()) return
-    Column {
-        Text(titulo, style = MaterialTheme.typography.titleSmall)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            opciones.forEach { o -> FilterChip(o in marcadas, { tocar(o) }, { Text(o) }) }
+    val c = MaterialTheme.colorScheme
+    Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(28.dp), color = c.surfaceContainerHigh) {
+        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(titulo, style = MaterialTheme.typography.titleMedium, color = c.onSurface)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                opciones.forEach { o ->
+                    val si = o in marcadas
+                    Text(
+                        o,
+                        Modifier.tocable { tocar(o) }.clip(CircleShape).background(if (si) c.primary else c.surfaceContainerHighest)
+                            .padding(16.dp, 10.dp),
+                        style = MaterialTheme.typography.labelLarge, color = if (si) c.onPrimary else c.onSurfaceVariant,
+                    )
+                }
+            }
         }
     }
 }

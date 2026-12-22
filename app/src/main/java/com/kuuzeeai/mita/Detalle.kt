@@ -2,6 +2,8 @@
 
 package com.kuuzeeai.mita
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.ui.draw.clipToBounds
@@ -101,7 +103,14 @@ fun Detalle(a: Anime, almacen: Almacen, volver: () -> Unit, editar: () -> Unit, 
                 }
                 if (a.sinopsis.isNotBlank()) Column {
                     Text("Sinopsis", style = MaterialTheme.typography.titleMediumEmphasized, color = colores.onBackground)
-                    Text(a.sinopsis, color = colores.onSurfaceVariant)
+                    var abierta by remember(a.id) { mutableStateOf(false) }
+                    var larga by remember(a.id) { mutableStateOf(false) }
+                    Text(
+                        a.sinopsis, color = colores.onSurfaceVariant, overflow = TextOverflow.Ellipsis,
+                        maxLines = if (abierta) Int.MAX_VALUE else 5,
+                        onTextLayout = { if (!abierta) larga = it.hasVisualOverflow },
+                    )
+                    if (larga) TextButton({ abierta = !abierta }) { Text(if (abierta) "Ver menos" else "Ver más") }
                 }
                 if (a.notas.isNotBlank()) Column {
                     Text("Mis notas", style = MaterialTheme.typography.titleMediumEmphasized, color = colores.onBackground)
