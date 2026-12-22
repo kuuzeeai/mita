@@ -1,269 +1,189 @@
 package com.kuuzeeai.mita
 
-import android.graphics.BitmapFactory
+import android.content.Context
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
-import androidx.activity.SystemBarStyle
-import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.activity.result.PickVisualMediaRequest
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.Image
+import androidx.compose.animation.*
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.*
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.dropShadow
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.shadow.Shadow
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.core.view.WindowCompat
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.text.Normalizer
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val barra = SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT)
-        enableEdgeToEdge(barra, barra)
+        enableEdgeToEdge()
         val almacen = Almacen(applicationContext)
-        setContent {
-            MaterialTheme(colorScheme = lightColorScheme(primary = Azul, surface = Fondo, onSurface = Tinta, background = Fondo)) {
-                Galeria(almacen)
-            }
-        }
-    }
-}
-
-private fun llano(s: String) = Normalizer.normalize(s, Normalizer.Form.NFD).replace(Regex("\\p{M}"), "").lowercase()
-
-@Composable
-fun Galeria(almacen: Almacen) {
-    var lista by remember { mutableStateOf(almacen.leer()) }
-    var buscar by remember { mutableStateOf("") }
-    var estado by remember { mutableStateOf("") }
-    var genero by remember { mutableStateOf("") }
-    var orden by remember { mutableStateOf("Recientes") }
-    var editando by remember { mutableStateOf<Anime?>(null) }
-
-    val generos = lista.flatMap { it.listaGeneros() }.distinct().sorted()
-    if (genero !in generos) genero = ""
-    val q = llano(buscar.trim())
-    val ver = lista.filter {
-        (q.isEmpty() || q in llano("${it.nombre} ${it.generos} ${it.estudio} ${it.anio}")) &&
-            (estado.isEmpty() || it.estado == estado) && (genero.isEmpty() || genero in it.listaGeneros())
-    }.let { l ->
-        when (orden) {
-            "A-Z" -> l.sortedBy { llano(it.nombre) }
-            "Mejor nota" -> l.sortedByDescending { it.nota.replace(',', '.').toFloatOrNull() ?: 0f }
-            "Año" -> l.sortedByDescending { it.anio.toIntOrNull() ?: 0 }
-            else -> l.sortedByDescending { it.id }
-        }
-    }
-
-    Box(Modifier.fillMaxSize().background(Fondo).systemBarsPadding()) {
-        Column {
-            Column(Modifier.padding(16.dp, 12.dp, 16.dp, 4.dp)) {
-                Row(verticalAlignment = Alignment.Bottom) {
-                    Text("Mita", fontSize = 30.sp, fontWeight = FontWeight.Bold, color = Tinta)
-                    Text("  ${lista.size} animes", color = Gris, fontSize = 13.sp, modifier = Modifier.padding(bottom = 5.dp))
-                }
-                Spacer(Modifier.height(12.dp))
-                Campo(buscar, { buscar = it }, "Buscar anime…")
-                Spacer(Modifier.height(12.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Selector(estado.ifEmpty { "Estado" }, listOf("Todos") + ESTADOS, Modifier.weight(1f)) { estado = if (it == "Todos") "" else it }
-                    Selector(genero.ifEmpty { "Género" }, listOf("Todos") + generos, Modifier.weight(1f)) { genero = if (it == "Todos") "" else it }
-                    Selector(orden, listOf("Recientes", "A-Z", "Mejor nota", "Año"), Modifier.weight(1f)) { orden = it }
-                }
-            }
-            if (ver.isEmpty()) {
-                Box(Modifier.fillMaxSize(), Alignment.Center) {
-                    Text(if (lista.isEmpty()) "Toca + para agregar tu primer anime" else "Sin resultados", color = Gris)
-                }
-            } else {
-                LazyVerticalGrid(
-                    GridCells.Adaptive(150.dp), contentPadding = PaddingValues(16.dp, 12.dp, 16.dp, 110.dp),
-                    horizontalArrangement = Arrangement.spacedBy(18.dp), verticalArrangement = Arrangement.spacedBy(18.dp),
-                ) {
-                    items(ver, key = { it.id }) { a -> Carta(a, almacen) { editando = a } }
-                }
-            }
-        }
-        val circulo = CircleShape
-        Box(
-            Modifier.align(Alignment.BottomEnd).padding(22.dp).size(64.dp)
-                .dropShadow(circulo, Shadow(radius = 18.dp, color = Color(0x551D3FD1)))
-                .background(Fondo, circulo).vidrio(circulo)
-                .clickable { editando = Anime(System.currentTimeMillis(), "") },
-            Alignment.Center,
-        ) { Text("+", fontSize = 34.sp, color = Azul) }
-    }
-
-    editando?.let { a ->
-        Formulario(
-            a, lista.any { it.id == a.id }, almacen,
-            cerrar = { editando = null },
-            guardar = { nuevo ->
-                val l = lista.filter { it.id != nuevo.id } + nuevo
-                almacen.guardar(l)
-                if (a.portada != nuevo.portada && a.portada.isNotEmpty()) almacen.foto(a.portada).delete()
-                lista = l
-                editando = null
-            },
-            borrar = {
-                val l = lista.filter { it.id != a.id }
-                almacen.guardar(l)
-                if (a.portada.isNotEmpty()) almacen.foto(a.portada).delete()
-                lista = l
-                editando = null
-            },
-        )
+        setContent { App(almacen) }
     }
 }
 
 @Composable
-fun Campo(valor: String, cambiar: (String) -> Unit, pista: String, lineas: Int = 1, teclado: KeyboardType = KeyboardType.Text) {
-    BasicTextField(
-        valor, cambiar, Modifier.fillMaxWidth(), singleLine = lineas == 1, minLines = lineas,
-        textStyle = TextStyle(color = Tinta, fontSize = 15.sp),
-        keyboardOptions = KeyboardOptions(keyboardType = teclado),
-        decorationBox = { interior ->
-            Box(Modifier.hundido().padding(15.dp, 13.dp)) {
-                if (valor.isEmpty()) Text(pista, color = Gris, fontSize = 15.sp)
-                interior()
-            }
-        },
-    )
-}
-
-@Composable
-fun Selector(texto: String, opciones: List<String>, modifier: Modifier, elegir: (String) -> Unit) {
-    var abierto by remember { mutableStateOf(false) }
-    Box(modifier) {
-        Box(Modifier.fillMaxWidth().relieve().clip(RoundedCornerShape(18.dp)).clickable { abierto = true }.padding(10.dp, 11.dp), Alignment.Center) {
-            Text("$texto ▾", fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, color = Tinta)
-        }
-        DropdownMenu(abierto, { abierto = false }) {
-            opciones.forEach { o -> DropdownMenuItem({ Text(o) }, { elegir(o); abierto = false }) }
-        }
-    }
-}
-
-@Composable
-fun Portada(nombre: String, almacen: Almacen, letra: String, modifier: Modifier) {
-    val imagen by produceState<ImageBitmap?>(null, nombre) {
-        value = if (nombre.isEmpty()) null else withContext(Dispatchers.IO) {
-            BitmapFactory.decodeFile(almacen.foto(nombre).path)?.asImageBitmap()
-        }
-    }
-    Box(modifier.aspectRatio(2f / 3f).clip(RoundedCornerShape(16.dp)).background(Color(0xFFE2E4F6)), Alignment.Center) {
-        imagen?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
-            ?: Text(letra, fontSize = 42.sp, color = Azul)
-    }
-}
-
-@Composable
-fun Carta(a: Anime, almacen: Almacen, abrir: () -> Unit) {
-    val forma = RoundedCornerShape(22.dp)
-    Column(Modifier.relieve(forma).clip(forma).clickable(onClick = abrir).padding(8.dp)) {
-        Box {
-            Portada(a.portada, almacen, a.nombre.take(1), Modifier.fillMaxWidth())
-            Text(
-                if (a.nota.isNotEmpty()) "★ ${a.nota}" else a.estado, fontSize = 11.sp, color = Tinta,
-                modifier = Modifier.align(Alignment.BottomStart).padding(6.dp).vidrio(CircleShape).padding(9.dp, 3.dp),
-            )
-        }
-        Text(a.nombre, fontWeight = FontWeight.Bold, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, color = Tinta, modifier = Modifier.padding(4.dp, 8.dp, 4.dp, 0.dp))
-        Text(listOf(a.anio, a.estado).filter { it.isNotEmpty() }.joinToString(" · "), fontSize = 12.sp, color = Gris, modifier = Modifier.padding(horizontal = 4.dp))
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun Formulario(inicial: Anime, existe: Boolean, almacen: Almacen, cerrar: () -> Unit, guardar: (Anime) -> Unit, borrar: () -> Unit) {
-    var a by remember(inicial.id) { mutableStateOf(inicial) }
-    var confirmar by remember { mutableStateOf(false) }
+fun App(almacen: Almacen) {
     val ctx = LocalContext.current
+    val prefs = remember { ctx.getSharedPreferences("mita_ui", Context.MODE_PRIVATE) }
+    // 0 claro, 1 negro, 2 sistema
+    var modo by remember { mutableIntStateOf(prefs.getInt("tema", 0)) }
+    val oscuro = modo == 1 || (modo == 2 && isSystemInDarkTheme())
+    var lista by remember { mutableStateOf(almacen.leer().also { almacen.limpiar(it) }) }
+    var tab by remember { mutableIntStateOf(0) }
+    var detalle by remember { mutableStateOf<Long?>(null) }
+    var editando by remember { mutableStateOf<Anime?>(null) }
+    val busqueda = remember { EstadoBusqueda() }
     val alcance = rememberCoroutineScope()
-    val elegir = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
-        if (uri != null) alcance.launch {
-            runCatching { withContext(Dispatchers.IO) { almacen.importar(uri) } }
-                .onSuccess { a = a.copy(portada = it) }
-                .onFailure { Toast.makeText(ctx, "No se pudo abrir la imagen", Toast.LENGTH_SHORT).show() }
-        }
+    val vista = LocalView.current
+    SideEffect {
+        val c = WindowCompat.getInsetsController((ctx as ComponentActivity).window, vista)
+        c.isAppearanceLightStatusBars = !oscuro
+        c.isAppearanceLightNavigationBars = !oscuro
     }
-    ModalBottomSheet(cerrar, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = Fondo) {
-        Column(
-            Modifier.verticalScroll(rememberScrollState()).imePadding().padding(18.dp, 0.dp, 18.dp, 30.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            Portada(a.portada, almacen, "+", Modifier.width(130.dp).align(Alignment.CenterHorizontally).relieve(RoundedCornerShape(16.dp))
-                .clickable { elegir.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) })
-            Campo(a.nombre, { a = a.copy(nombre = it) }, "Nombre")
-            Campo(a.sinopsis, { a = a.copy(sinopsis = it) }, "Sinopsis", 4)
-            Campo(a.generos, { a = a.copy(generos = it) }, "Géneros (separados por coma)")
-            Selector(a.estado, ESTADOS, Modifier.fillMaxWidth()) { a = a.copy(estado = it) }
-            Par({ Campo(a.nota, { a = a.copy(nota = it) }, "Nota (0-10)", teclado = KeyboardType.Decimal) },
-                { Campo(a.anio, { a = a.copy(anio = it) }, "Año", teclado = KeyboardType.Number) })
-            Campo(a.estudio, { a = a.copy(estudio = it) }, "Estudio")
-            Par({ Campo(a.temporadas, { a = a.copy(temporadas = it) }, "Temporadas", teclado = KeyboardType.Number) },
-                { Campo(a.episodios, { a = a.copy(episodios = it) }, "Episodios", teclado = KeyboardType.Number) })
-            Campo(a.notas, { a = a.copy(notas = it) }, "Notas personales", 2)
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(top = 8.dp)) {
-                if (existe) Boton("Borrar", Color(0xFFC4284A), Modifier.weight(1f)) { confirmar = true }
-                Boton("Cancelar", Tinta, Modifier.weight(1f), cerrar)
-                Boton("Guardar", Azul, Modifier.weight(1f)) {
-                    if (a.nombre.isBlank()) Toast.makeText(ctx, "Falta el nombre", Toast.LENGTH_SHORT).show()
-                    else guardar(a.copy(nombre = a.nombre.trim()))
+
+    fun persistir(nueva: List<Anime>): Boolean = runCatching { almacen.guardar(nueva) }
+        .onSuccess { lista = nueva }
+        .onFailure { Toast.makeText(ctx, "No se pudo guardar", Toast.LENGTH_SHORT).show() }
+        .isSuccess
+    fun cambiar(a: Anime) = persistir(lista.filter { it.id != a.id } + a)
+    fun nuevo() { editando = Anime(System.currentTimeMillis(), "") }
+
+    Tema(oscuro) {
+        val colores = MaterialTheme.colorScheme
+        val backdrop = rememberLayerBackdrop()
+        Box(Modifier.fillMaxSize().background(colores.background)) {
+            Box(Modifier.fillMaxSize().layerBackdrop(backdrop).background(colores.background)) {
+                AnimatedContent(
+                    targetState = tab,
+                    transitionSpec = {
+                        val dir = if (targetState > initialState) 1 else -1
+                        (slideInHorizontally(tween(320, easing = FastOutSlowInEasing)) { it * dir / 4 } + fadeIn(tween(320))) togetherWith
+                            (slideOutHorizontally(tween(320, easing = FastOutSlowInEasing)) { -it * dir / 4 } + fadeOut(tween(200)))
+                    },
+                    label = "tab",
+                ) { t ->
+                    val abrir: (Anime) -> Unit = { detalle = it.id }
+                    when (t) {
+                        0 -> Inicio(lista, almacen, abrir) { nuevo() }
+                        1 -> Buscar(lista, almacen, busqueda, abrir)
+                        2 -> Biblioteca(lista, almacen, abrir)
+                        else -> Perfil(
+                            lista, modo,
+                            alCambiarTema = { modo = it; prefs.edit().putInt("tema", it).apply() },
+                            alExportar = { uri ->
+                                alcance.launch {
+                                    val r = withContext(Dispatchers.IO) { runCatching { almacen.exportar(uri, lista) } }
+                                    Toast.makeText(ctx, if (r.isSuccess) "Copia guardada" else "No se pudo exportar", Toast.LENGTH_SHORT).show()
+                                }
+                            },
+                            alImportar = { uri ->
+                                alcance.launch {
+                                    val r = withContext(Dispatchers.IO) { runCatching { almacen.restaurar(uri, lista) } }
+                                    r.onSuccess { lista = it }
+                                    Toast.makeText(ctx, if (r.isSuccess) "Copia restaurada" else "Archivo no válido", Toast.LENGTH_SHORT).show()
+                                }
+                            },
+                        )
+                    }
+                }
+            }
+            // Botón agregar: pequeño, de cristal, arriba a la derecha
+            if (tab == 0 || tab == 2) Glass(backdrop, Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(12.dp)) {
+                Box(Modifier.tocable { nuevo() }.size(38.dp), Alignment.Center) { Dibujo(Icono.MAS, tam = 16.dp) }
+            }
+            Row(
+                Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 12.dp),
+                Arrangement.spacedBy(10.dp), Alignment.CenterVertically,
+            ) {
+                Glass(backdrop, padding = PaddingValues(6.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        listOf(Triple(0, "Inicio", Icono.CASA), Triple(2, "Mi lista", Icono.MARCADOR), Triple(3, "Perfil", Icono.PERSONA))
+                            .forEach { (i, nombre, icono) ->
+                                val activo = tab == i
+                                Row(
+                                    Modifier.clip(CircleShape).background(colores.primary.copy(alpha = if (activo) 0.14f else 0f))
+                                        .tocable { tab = i }.animateContentSize(spring(dampingRatio = 0.7f, stiffness = 420f))
+                                        .height(44.dp).padding(horizontal = 18.dp),
+                                    Arrangement.spacedBy(8.dp), Alignment.CenterVertically,
+                                ) {
+                                    Dibujo(icono, if (activo) colores.primary else colores.onSurface)
+                                    if (activo) Text(nombre, color = colores.primary, style = MaterialTheme.typography.labelLarge, maxLines = 1)
+                                }
+                            }
+                    }
+                }
+                Glass(backdrop) {
+                    Box(
+                        Modifier.tocable { tab = 1 }.size(56.dp).background(colores.primary.copy(alpha = if (tab == 1) 0.14f else 0f), CircleShape),
+                        Alignment.Center,
+                    ) { Dibujo(Icono.LUPA, if (tab == 1) colores.primary else colores.onSurface) }
+                }
+            }
+
+            AnimatedContent(
+                targetState = detalle,
+                transitionSpec = {
+                    (scaleIn(spring(dampingRatio = 0.8f, stiffness = 350f), initialScale = 0.85f) + fadeIn()) togetherWith
+                        (scaleOut(tween(200), targetScale = 0.9f) + fadeOut(tween(200)))
+                },
+                label = "detalle",
+            ) { id ->
+                val a = lista.firstOrNull { it.id == id }
+                if (a != null) Detalle(a, almacen, { detalle = null }, { editando = a }, { cambiar(it) })
+            }
+
+            var ultimo by remember { mutableStateOf<Anime?>(null) }
+            editando?.let { ultimo = it }
+            AnimatedVisibility(
+                editando != null,
+                enter = slideInVertically(spring(dampingRatio = 0.8f, stiffness = 300f)) { it },
+                exit = slideOutVertically(tween(250)) { it },
+            ) {
+                ultimo?.let { a ->
+                    key(a.id) {
+                        Formulario(
+                            a, lista.any { it.id == a.id }, almacen,
+                            cerrar = { editando = null },
+                            guardar = { n ->
+                                if (cambiar(n)) {
+                                    if (a.portada != n.portada && a.portada.isNotEmpty()) almacen.foto(a.portada).delete()
+                                    editando = null
+                                }
+                            },
+                            borrar = {
+                                if (persistir(lista.filter { it.id != a.id })) {
+                                    if (a.portada.isNotEmpty()) almacen.foto(a.portada).delete()
+                                    editando = null
+                                    detalle = null
+                                }
+                            },
+                        )
+                    }
                 }
             }
         }
-    }
-    if (confirmar) AlertDialog(
-        { confirmar = false },
-        confirmButton = { TextButton({ confirmar = false; borrar() }) { Text("Borrar") } },
-        dismissButton = { TextButton({ confirmar = false }) { Text("Cancelar") } },
-        title = { Text("¿Borrar ${inicial.nombre}?") },
-    )
-}
-
-@Composable
-fun Par(uno: @Composable () -> Unit, dos: @Composable () -> Unit) {
-    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Box(Modifier.weight(1f)) { uno() }
-        Box(Modifier.weight(1f)) { dos() }
-    }
-}
-
-@Composable
-fun Boton(texto: String, color: Color, modifier: Modifier, tocar: () -> Unit) {
-    Box(modifier.relieve().clip(RoundedCornerShape(18.dp)).clickable(onClick = tocar).padding(vertical = 15.dp), Alignment.Center) {
-        Text(texto, color = color, fontWeight = FontWeight.SemiBold)
+        // El último BackHandler gana: formulario, luego detalle, luego volver a Inicio
+        BackHandler(tab != 0 && detalle == null && editando == null) { tab = 0 }
+        BackHandler(detalle != null && editando == null) { detalle = null }
+        BackHandler(editando != null) { editando = null }
     }
 }

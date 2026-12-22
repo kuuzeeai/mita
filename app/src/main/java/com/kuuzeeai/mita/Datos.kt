@@ -8,11 +8,15 @@ import android.util.AtomicFile
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.util.zip.ZipEntry
+import java.util.zip.ZipInputStream
+import java.util.zip.ZipOutputStream
 
 data class Anime(
     val id: Long, val nombre: String, val sinopsis: String = "", val generos: String = "",
     val estado: String = "Visto", val nota: String = "", val anio: String = "", val estudio: String = "",
     val temporadas: String = "", val episodios: String = "", val notas: String = "", val portada: String = "",
+    val visto: Int = 0, val favorito: Boolean = false,
 ) {
     fun listaGeneros() = generos.split(',').map { it.trim() }.filter { it.isNotEmpty() }
 }
@@ -25,19 +29,24 @@ class Almacen(private val ctx: Context) {
     fun leer(): List<Anime> {
         if (!archivo.baseFile.exists()) return emptyList()
         return runCatching {
-            val a = JSONArray(String(archivo.readFully()))
-            List(a.length()) { i ->
-                val o = a.getJSONObject(i)
-                Anime(
-                    o.getLong("id"), o.getString("nombre"), o.optString("sinopsis"), o.optString("generos"),
-                    o.optString("estado", "Visto"), o.optString("nota"), o.optString("anio"), o.optString("estudio"),
-                    o.optString("temporadas"), o.optString("episodios"), o.optString("notas"), o.optString("portada"),
-                )
-            }
+            interpretar(String(archivo.readFully()))
         }.getOrElse {
             // Archivo dañado: se guarda una copia antes de que otro guardado lo pise
             archivo.baseFile.copyTo(File(ctx.filesDir, "animes.bak"), overwrite = true)
             emptyList()
+        }
+    }
+
+    private fun interpretar(texto: String): List<Anime> {
+        val a = JSONArray(texto)
+        return List(a.length()) { i ->
+            val o = a.getJSONObject(i)
+            Anime(
+                o.getLong("id"), o.getString("nombre"), o.optString("sinopsis"), o.optString("generos"),
+                o.optString("estado", "Visto"), o.optString("nota"), o.optString("anio"), o.optString("estudio"),
+                o.optString("temporadas"), o.optString("episodios"), o.optString("notas"), o.optString("portada"),
+                o.optInt("visto"), o.optBoolean("favorito"),
+            )
         }
     }
 
@@ -48,7 +57,7 @@ class Almacen(private val ctx: Context) {
                 JSONObject().put("id", it.id).put("nombre", it.nombre).put("sinopsis", it.sinopsis)
                     .put("generos", it.generos).put("estado", it.estado).put("nota", it.nota).put("anio", it.anio)
                     .put("estudio", it.estudio).put("temporadas", it.temporadas).put("episodios", it.episodios)
-                    .put("notas", it.notas).put("portada", it.portada)
+                    .put("notas", it.notas).put("portada", it.portada).put("visto", it.visto).put("favorito", it.favorito)
             )
         }
         val salida = archivo.startWrite()
@@ -62,6 +71,44 @@ class Almacen(private val ctx: Context) {
     }
 
     fun foto(nombre: String) = File(ctx.filesDir, nombre)
+
+    private val patronFoto = Regex("p_[0-9]+\\.jpg")
+
+    /** Borra portadas que ningún anime usa (formularios cancelados). */
+    fun limpiar(lista: List<Anime>) {
+        if (lista.isEmpty()) return
+        val usadas = lista.map { it.portada }.toSet()
+        ctx.filesDir.listFiles()?.filter { patronFoto.matches(it.name) && it.name !in usadas }?.forEach { it.delete() }
+    }
+
+    fun exportar(uri: Uri, lista: List<Anime>) {
+        ZipOutputStream(ctx.contentResolver.openOutputStream(uri, "wt")!!).use { zip ->
+            (listOf("animes.json") + lista.map { it.portada }.filter { it.isNotEmpty() }).forEach { n ->
+                val f = foto(n)
+                if (f.exists()) {
+                    zip.putNextEntry(ZipEntry(n))
+                    f.inputStream().use { it.copyTo(zip) }
+                    zip.closeEntry()
+                }
+            }
+        }
+    }
+
+    /** Une la copia con lo que ya hay (no borra nada) y devuelve la lista resultante. */
+    fun restaurar(uri: Uri, actual: List<Anime>): List<Anime> {
+        var json: String? = null
+        ZipInputStream(ctx.contentResolver.openInputStream(uri)!!).use { zip ->
+            while (true) {
+                val e = zip.nextEntry ?: break
+                if (e.name == "animes.json") json = String(zip.readBytes())
+                else if (patronFoto.matches(e.name)) foto(e.name).outputStream().use { zip.copyTo(it) }
+            }
+        }
+        val nuevos = interpretar(json ?: error("Copia no válida"))
+        val todos = (actual.associateBy { it.id } + nuevos.associateBy { it.id }).values.toList()
+        guardar(todos)
+        return todos
+    }
 
     /** Copia la imagen elegida, reducida a 600 px de ancho, y devuelve el nombre del archivo. */
     fun importar(uri: Uri): String {

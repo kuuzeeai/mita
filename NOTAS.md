@@ -1,5 +1,6 @@
 # Mita
 App Android para guardar animes vistos (galería, formulario con portada, buscador, filtros). Todo local.
-- Kotlin + Jetpack Compose: MainActivity.kt (UI), Datos.kt (JSON y portadas en filesDir), Estilo.kt (neumorfismo y vidrio).
+- Kotlin + Compose M3 Expressive, diseño tipo Jikai (cristal con kyant0/backdrop): MainActivity (barra y navegación), Inicio (carrusel, secciones, Mi lista), Buscar (+Search.kt, buscador de animekuze), Detalle, Formulario, Perfil (stats, tema, copia zip), Tema, Datos (JSON y portadas en filesDir).
 - APK: Actions publica un Release en cada push. Firma fija en secrets (KEYSTORE_B64, KEYSTORE_PASSWORD).
 - 22 dic: falló el build por 429 de Maven Central. Reescrita en Kotlin, sin probar.
+- 22 dic: rediseño completo (sin título, + pequeño, animaciones, favoritos, progreso, respaldo). Sin compilar ni probar.

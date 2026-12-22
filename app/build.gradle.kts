@@ -37,6 +37,9 @@ android {
     buildFeatures { compose = true }
 }
 dependencies {
+    implementation("io.github.kyant0:backdrop:2.0.2")
+    implementation("io.coil-kt.coil3:coil-compose:3.7.0")
+    implementation("androidx.core:core:1.17.0")
     implementation(platform("androidx.compose:compose-bom:2026.12.00"))
     implementation("androidx.compose.material3:material3:1.5.0")
     implementation("androidx.activity:activity-compose:1.13.0")
