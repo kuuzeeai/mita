@@ -157,7 +157,7 @@ fun App(almacen: Almacen) {
                                 alcance.launch {
                                     val r = withContext(Dispatchers.IO) { runCatching { almacen.restaurar(uri, lista) } }
                                     r.onSuccess { lista = it; (ctx as ComponentActivity).recreate() }
-                                    Toast.makeText(ctx, if (r.isSuccess) "Copia restaurada" else "Archivo no válido", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(ctx, if (r.isSuccess) "Copia restaurada" else "No se pudo importar: ${r.exceptionOrNull()?.message}", Toast.LENGTH_LONG).show()
                                 }
                             },
                     alCerrar = { ajustes = false },

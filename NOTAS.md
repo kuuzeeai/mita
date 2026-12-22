@@ -26,3 +26,4 @@ App Android para guardar animes vistos (galería, formulario con portada, buscad
 - 22 dic: series agrupadas como en Jikai (abrir/guardar trae todas las temporadas; búsqueda y estrenos no repiten). Las ya guardadas por separado no se unen solas. Sin probar.
 - 22 dic: "Ver más" alineado; tocar "animes vistos" en Perfil abre su lista. Sin probar.
 - 22 dic: selector de portada/fondo con etiqueta de origen y ancho (extra.fuentes). Sin probar.
+- 22 dic: importar copia daba 'Archivo no válido' (causa sin saber); ahora el aviso muestra el error real. Sin probar.
