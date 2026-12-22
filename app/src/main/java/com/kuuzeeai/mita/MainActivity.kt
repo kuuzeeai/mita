@@ -70,10 +70,19 @@ fun App(almacen: Almacen) {
     fun cambiar(a: Anime) = persistir(lista.filter { it.id != a.id } + a)
     fun nuevo() { editando = Anime(System.currentTimeMillis(), "") }
 
+    var copiando by remember { mutableStateOf<String?>(null) }
     EnVivo({ lista }) { cambiar(it) }
 
     Tema(oscuro, Opc.paleta, modo == 1 || (modo == 2 && oscuro)) {
         ColoresFondo(lista, almacen)
+        copiando?.let {
+            androidx.compose.material3.AlertDialog(
+                onDismissRequest = {},
+                confirmButton = {},
+                title = { Text("Guardando copia") },
+                text = { Text("$it\nNo cierres la app ni borres sus datos.") },
+            )
+        }
         val colores = MaterialTheme.colorScheme
         val backdrop = rememberLayerBackdrop()
         Box(Modifier.fillMaxSize().fondoVivo()) {
@@ -149,8 +158,16 @@ fun App(almacen: Almacen) {
                     alCambiarTema = { modo = it; prefs.edit().putInt("tema", it).apply() },
                     alExportar = { uri ->
                                 alcance.launch {
-                                    val r = withContext(Dispatchers.IO) { runCatching { almacen.exportar(uri, lista) } }
-                                    Toast.makeText(ctx, if (r.isSuccess) "Copia guardada" else "No se pudo exportar", Toast.LENGTH_SHORT).show()
+                                    copiando = "Preparando…"
+                                    vista.keepScreenOn = true
+                                    val r = withContext(Dispatchers.IO) { runCatching { almacen.exportar(uri, lista) { n, t -> copiando = "$n de $t archivos" } } }
+                                    vista.keepScreenOn = false
+                                    copiando = null
+                                    val faltan = r.getOrDefault(0)
+                                    val aviso = if (r.isFailure) "No se pudo exportar: ${r.exceptionOrNull()?.message}"
+                                        else if (faltan > 0) "Copia guardada y revisada; $faltan fotos ya no estaban en el celular"
+                                        else "Copia completa y revisada"
+                                    Toast.makeText(ctx, aviso, Toast.LENGTH_LONG).show()
                                 }
                             },
                             alImportar = { uri ->

@@ -28,3 +28,4 @@ App Android para guardar animes vistos (galería, formulario con portada, buscad
 - 22 dic: selector de portada/fondo con etiqueta de origen y ancho (extra.fuentes). Sin probar.
 - 22 dic: importar copia daba 'Archivo no válido' (causa sin saber); ahora el aviso muestra el error real. Sin probar.
 - 22 dic: copia cortada (exportar sin indicador de progreso); reparada con ~/claude-work/reparar.py. Pendiente: avisar 'Guardando…' y recuperar fotos faltantes.
+- 22 dic: exportar muestra avance (diálogo), sin comprimir, relee el zip y avisa fotos faltantes. Sin probar.

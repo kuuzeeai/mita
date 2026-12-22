@@ -111,7 +111,8 @@ class Almacen(private val ctx: Context) {
 
     fun desde() = prefs.getLong("desde", ctx.packageManager.getPackageInfo(ctx.packageName, 0).firstInstallTime)
 
-    fun exportar(uri: Uri, lista: List<Anime>) {
+    /** Devuelve cuántas fotos de la lista no estaban en el celular. */
+    fun exportar(uri: Uri, lista: List<Anime>, avance: (Int, Int) -> Unit): Int {
         // La lista y la configuración van siempre, aunque aún no se hayan guardado
         guardar(lista)
         val avatar = prefs.getString("avatar", null)
@@ -119,19 +120,31 @@ class Almacen(private val ctx: Context) {
             .put("tema", prefs.getInt("tema", 0))
             .put("paleta", prefs.getInt("paleta", 0)).put("columnas", prefs.getInt("columnas", 3)).put("rotar", prefs.getInt("rotar", 2)).put("fondo", prefs.getInt("fondo", 0))
             .put("nota", prefs.getBoolean("nota", true)).put("carrusel", prefs.getBoolean("carrusel", true)).put("desde", desde())
+        val pedidos = (listOf("animes.json") + lista.flatMap { it.archivos() } + listOfNotNull(avatar)).distinct()
+        val locales = pedidos.filter { !it.startsWith("https://") }
+        val hay = locales.filter { foto(it).isFile }
         ZipOutputStream(ctx.contentResolver.openOutputStream(uri, "wt")!!).use { zip ->
+            zip.setLevel(0) // las fotos ya vienen comprimidas: así termina mucho antes
             zip.putNextEntry(ZipEntry("ajustes.json"))
             zip.write(ajustes.toString().toByteArray())
             zip.closeEntry()
-            (listOf("animes.json") + lista.flatMap { it.archivos() } + listOfNotNull(avatar)).distinct().forEach { n ->
-                val f = foto(n)
-                if (f.exists()) {
-                    zip.putNextEntry(ZipEntry(n))
-                    f.inputStream().use { it.copyTo(zip) }
-                    zip.closeEntry()
-                }
+            hay.forEachIndexed { i, n ->
+                zip.putNextEntry(ZipEntry(n))
+                foto(n).inputStream().use { it.copyTo(zip) }
+                zip.closeEntry()
+                avance(i + 1, hay.size)
             }
         }
+        // Se vuelve a leer entera: si quedó cortada, falla aquí y no se da por guardada
+        var leidos = 0
+        ZipInputStream(ctx.contentResolver.openInputStream(uri)!!).use { zip ->
+            while (zip.nextEntry != null) {
+                zip.readBytes()
+                leidos++
+            }
+        }
+        check(leidos == hay.size + 1) { "Copia incompleta" }
+        return locales.size - hay.size
     }
 
     /** Une la copia con lo que ya hay (no borra nada) y devuelve la lista resultante. */
