@@ -2,7 +2,6 @@
 
 package com.kuuzeeai.mita
 
-import android.content.ClipboardManager
 import android.widget.Toast
 import org.json.JSONObject
 import org.json.JSONArray
@@ -48,7 +47,6 @@ fun Formulario(inicial: Anime, existe: Boolean, almacen: Almacen, cerrar: () -> 
                 .onFailure { Toast.makeText(ctx, "No se pudo abrir la imagen", Toast.LENGTH_SHORT).show() }
         }
     }
-    var bajando by remember { mutableStateOf("") }
     val elegirFondo = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) alcance.launch {
             runCatching { withContext(Dispatchers.IO) { almacen.importar(uri, ancho = 1920) } }
@@ -58,43 +56,22 @@ fun Formulario(inicial: Anime, existe: Boolean, almacen: Almacen, cerrar: () -> 
     }
     // "" cerrado, "fondo" o "portada"
     var opciones by remember { mutableStateOf("") }
-    // Fotos que llegaron con la ficha de Jikai
+    // Fotos que trae la ficha
     fun lista(clave: String) = runCatching { JSONObject(a.extra).getJSONArray(clave) }.getOrNull()
         ?.let { g -> (0 until g.length()).map { g.getString(it) }.filter { it.isNotEmpty() } }.orEmpty()
     val galeria = remember(a.extra) { lista("galeria") }
     val portadas = remember(a.extra) { lista("portadas") }
     fun delCelular() = elegirFondo.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-    fun pegar() {
-        val texto = ctx.getSystemService(ClipboardManager::class.java).primaryClip?.getItemAt(0)?.text?.toString().orEmpty()
-        val ficha = runCatching { JSONObject(texto) }.getOrNull()?.takeIf { it.optString("app") == "jikai" }
-        if (ficha == null) {
-            Toast.makeText(ctx, "Primero toca \"Copiar para Mita\" en Jikai", Toast.LENGTH_LONG).show()
-            return
-        }
-        val pos = runCatching { JSONObject(a.extra).optJSONObject("pos") }.getOrNull()
-        a = conFicha(a, ficha)
-        if (pos != null) ficha.put("pos", pos)
-        alcance.launch {
-            bajando = "Descargando imágenes…"
-            val (extra, fallos) = withContext(Dispatchers.IO) { bajarImagenes(ficha, almacen) }
-            a = a.copy(extra = extra)
-            // Si aún no hay portada, se pone la primera que llegó (se puede cambiar tocándola)
-            if (a.portada.isEmpty()) a = a.copy(portada = lista("portadas").firstOrNull().orEmpty())
-            bajando = ""
-            if (fallos > 0) Toast.makeText(ctx, "$fallos imágenes no se pudieron descargar", Toast.LENGTH_LONG).show()
-        }
-    }
     Column(Modifier.fillMaxSize().background(colores.background).clickable(null, null) {}.statusBarsPadding().navigationBarsPadding().imePadding()) {
         Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(cerrar) { Dibujo(Icono.CERRAR, tam = 18.dp) }
             Text(if (existe) "Editar" else "Nuevo anime", Modifier.weight(1f).padding(start = 8.dp), style = MaterialTheme.typography.titleLargeEmphasized, color = colores.onBackground)
-            Button(enabled = bajando.isEmpty(), onClick = {
+            Button(onClick = {
                 if (a.nombre.isBlank()) Toast.makeText(ctx, "Falta el nombre", Toast.LENGTH_SHORT).show()
                 else guardar(a.copy(nombre = a.nombre.trim()))
             }) { Text("Guardar") }
         }
         Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp, 0.dp, 16.dp, 32.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            FilledTonalButton({ pegar() }, Modifier.fillMaxWidth(), enabled = bajando.isEmpty()) { Text(bajando.ifEmpty { "Pegar de Jikai" }) }
             if (existe) BotonActualizar(a, almacen) { a = it }
             Box(
                 Modifier.align(Alignment.CenterHorizontally).tocable { if (portadas.isEmpty()) elegir.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) else opciones = "portada" }
@@ -213,19 +190,6 @@ private fun conPosicion(extra: String, archivo: String, x: Float, y: Float): Str
     val pos = f.optJSONObject("pos") ?: JSONObject()
     pos.put(archivo, JSONArray().put(x.toDouble()).put(y.toDouble()))
     return f.put("pos", pos).toString()
-}
-
-/** Rellena los campos con la ficha copiada en Jikai (las fotos principales las eliges tú). */
-private fun conFicha(a: Anime, f: JSONObject): Anime {
-    val datos = f.optJSONArray("datos")
-    val mapa = (0 until (datos?.length() ?: 0)).associate { datos!!.getJSONArray(it).let { p -> p.getString(0) to p.getString(1) } }
-    val generos = f.optJSONArray("generos")
-    return a.copy(
-        nombre = f.optString("nombre"), sinopsis = f.optString("sinopsis"), nota = f.optString("nota"),
-        generos = (0 until (generos?.length() ?: 0)).joinToString(", ") { generos!!.getString(it) },
-        anio = Regex("(19|20)[0-9]{2}").find(mapa["Emisión"] ?: mapa["Temporada"] ?: "")?.value.orEmpty(),
-        estudio = mapa["Estudio"].orEmpty(), temporadas = mapa["Temporadas"].orEmpty(), episodios = mapa["Episodios"].orEmpty(),
-    )
 }
 
 /** Cambia cada dirección de imagen por el archivo descargado. Devuelve la ficha y cuántas fallaron. */
