@@ -83,7 +83,7 @@ fun Calendario(lista: List<Anime>, abrir: (Anime) -> Unit, estreno: (Int) -> Uni
         }
     }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("Calendario semanal", Modifier.padding(start = 12.dp), style = MaterialTheme.typography.headlineSmallEmphasized, color = colores.onBackground)
+        Text("Calendario semanal", Modifier.padding(start = 12.dp), style = MaterialTheme.typography.titleLargeEmphasized, color = colores.onBackground)
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
             nombres.forEachIndexed { i, nombre ->
                 val activo = dia == i

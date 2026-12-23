@@ -182,7 +182,7 @@ fun Inicio(lista: List<Anime>, almacen: Almacen, abrir: (Anime) -> Unit, estreno
         val viendo = lista.filter { it.estado == "Viendo" }
         if (viendo.isNotEmpty()) item(key = "viendo") {
             Column {
-                Text("Viendo ahora", Modifier.padding(start = 12.dp, bottom = 8.dp), style = MaterialTheme.typography.headlineSmallEmphasized, color = MaterialTheme.colorScheme.onBackground)
+                Text("Viendo ahora", Modifier.padding(start = 12.dp, bottom = 8.dp), style = MaterialTheme.typography.titleLargeEmphasized, color = MaterialTheme.colorScheme.onBackground)
                 LazyRow(contentPadding = PaddingValues(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(viendo, key = { it.id }) { Poster(it, almacen, Modifier.width(140.dp), abrir) }
                 }
@@ -195,7 +195,7 @@ fun Inicio(lista: List<Anime>, almacen: Almacen, abrir: (Anime) -> Unit, estreno
             val (nombre, animes) = visibles[i]
             Aparecer(i.coerceAtMost(3)) {
                 Column {
-                    Text(nombre, Modifier.padding(start = 12.dp, bottom = 8.dp), style = MaterialTheme.typography.headlineSmallEmphasized, color = MaterialTheme.colorScheme.onBackground)
+                    Text(nombre, Modifier.padding(start = 12.dp, bottom = 8.dp), style = MaterialTheme.typography.titleLargeEmphasized, color = MaterialTheme.colorScheme.onBackground)
                     LazyRow(contentPadding = PaddingValues(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         items(animes, key = { it.id }) { Poster(it, almacen, Modifier.width(140.dp), abrir) }
                     }
@@ -220,7 +220,7 @@ fun Viendo(lista: List<Anime>, almacen: Almacen, abrir: (Anime) -> Unit) {
         }
         grupos.forEach { (titulo, animes) ->
             if (titulo != "Estoy viendo") item(key = titulo, span = { GridItemSpan(maxLineSpan) }) {
-                Text(titulo, style = MaterialTheme.typography.headlineSmallEmphasized, color = MaterialTheme.colorScheme.onBackground)
+                Text(titulo, style = MaterialTheme.typography.titleLargeEmphasized, color = MaterialTheme.colorScheme.onBackground)
             }
             items(animes, key = { it.id }) { Poster(it, almacen, Modifier.animateItem().fillMaxWidth(), abrir) }
         }

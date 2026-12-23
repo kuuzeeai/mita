@@ -242,7 +242,7 @@ fun Temporada(titulo: String, salto: Int, lista: List<Anime>, abrir: (Int) -> Un
     val ids = remember(lista) { lista.flatMap { it.idsAniList() }.toSet() }
     val colores = MaterialTheme.colorScheme
     Column {
-        Text(titulo, Modifier.padding(start = 12.dp, bottom = 8.dp), style = MaterialTheme.typography.headlineSmallEmphasized, color = colores.onBackground)
+        Text(titulo, Modifier.padding(start = 12.dp, bottom = 8.dp), style = MaterialTheme.typography.titleLargeEmphasized, color = colores.onBackground)
         val r = datos
         when {
             r == null -> LoadingIndicator(Modifier.padding(start = 12.dp))
