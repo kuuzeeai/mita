@@ -35,6 +35,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
@@ -176,9 +177,23 @@ fun Inicio(lista: List<Anime>, almacen: Almacen, abrir: (Anime) -> Unit, estreno
         "Pendientes" to lista.filter { it.estado == "Pendiente" },
     ) + lista.flatMap { it.listaGeneros() }.groupingBy { it }.eachCount().entries.sortedByDescending { it.value }.take(4)
         .map { (g, _) -> g to lista.filter { g in it.listaGeneros() } }
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val alcance = rememberCoroutineScope()
+    var refrescando by remember { mutableStateOf(false) }
+    var vuelta by remember { mutableIntStateOf(0) }
+    val refrescar: () -> Unit = {
+        alcance.launch {
+            refrescando = true
+            vencerEstrenos(ctx)
+            vuelta++
+            delay(1500)
+            refrescando = false
+        }
+    }
+    RecargaBox(refrescando, refrescar, Modifier.fillMaxSize()) {
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 110.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
         item(key = "carrusel") { Carrusel(destacados, almacen, abrir) }
-        item(key = "calendario") { Calendario(lista, abrir, estreno) }
+        item(key = "calendario") { key(vuelta) { Calendario(lista, abrir, estreno) } }
         val viendo = lista.filter { it.estado == "Viendo" }
         if (viendo.isNotEmpty()) item(key = "viendo") {
             Column {
@@ -188,8 +203,8 @@ fun Inicio(lista: List<Anime>, almacen: Almacen, abrir: (Anime) -> Unit, estreno
                 }
             }
         }
-        item(key = "temporada0") { Temporada("Esta temporada", 0, lista, estreno) }
-        item(key = "temporada1") { Temporada("Próxima temporada", 1, lista, estreno) }
+        item(key = "temporada0") { key(vuelta) { Temporada("Esta temporada", 0, lista, estreno) } }
+        item(key = "temporada1") { key(vuelta) { Temporada("Próxima temporada", 1, lista, estreno) } }
         val visibles = secciones.filter { it.second.isNotEmpty() }
         items(visibles.size, key = { visibles[it].first }) { i ->
             val (nombre, animes) = visibles[i]
@@ -202,6 +217,7 @@ fun Inicio(lista: List<Anime>, almacen: Almacen, abrir: (Anime) -> Unit, estreno
                 }
             }
         }
+    }
     }
 }
 

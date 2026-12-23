@@ -63,6 +63,11 @@ private fun semana(ctx: Context): List<Emision> {
     }.getOrElse { if (cache.exists()) leer(cache.readText()) else throw it }
 }
 
+/** Da por vencido lo guardado para volver a pedirlo (si no hay red, se sigue usando). */
+internal fun vencerEstrenos(ctx: Context) {
+    ctx.cacheDir.listFiles()?.filter { it.name.startsWith("calendario_") || it.name.startsWith("temporada_") }?.forEach { it.setLastModified(0) }
+}
+
 /** Calendario semanal: solo el nombre del día, y debajo las portadas de ese día. */
 @Composable
 fun Calendario(lista: List<Anime>, abrir: (Anime) -> Unit, estreno: (Int) -> Unit) {
