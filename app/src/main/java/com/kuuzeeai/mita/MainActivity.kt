@@ -136,22 +136,25 @@ fun App(almacen: Almacen) {
 
             AnimatedContent(
                 targetState = detalle,
-                transitionSpec = {
-                    (scaleIn(spring(dampingRatio = 0.8f, stiffness = 350f), initialScale = 0.85f) + fadeIn()) togetherWith
-                        (scaleOut(tween(200), targetScale = 0.9f) + fadeOut(tween(200)))
-                },
+                transitionSpec = { (burbujaEntra() togetherWith burbujaSale()) using null },
                 label = "detalle",
             ) { id ->
                 val a = lista.firstOrNull { it.id == id }
                 if (a != null) Detalle(a, almacen, { detalle = null }, { editando = a }, { cambiar(it) })
             }
 
-            estreno?.let { id -> Estreno(id, almacen, { estreno = null }, { editando = if (tab == 1) it.copy(estado = "Visto") else it }) }
+            AnimatedContent(
+                targetState = estreno,
+                transitionSpec = { (burbujaEntra() togetherWith burbujaSale()) using null },
+                label = "estreno",
+            ) { e ->
+                e?.let { id -> Estreno(id, almacen, { estreno = null }, { editando = if (tab == 1) it.copy(estado = "Visto") else it }) }
+            }
 
             AnimatedVisibility(
                 ajustes,
-                enter = scaleIn(spring(0.8f, 320f), 0.85f) + fadeIn(),
-                exit = scaleOut(tween(220), 0.9f) + fadeOut(tween(220)),
+                enter = burbujaEntra(),
+                exit = burbujaSale(),
             ) {
                 Ajustes(
                     modo,
@@ -185,8 +188,8 @@ fun App(almacen: Almacen) {
             editando?.let { ultimo = it }
             AnimatedVisibility(
                 editando != null,
-                enter = slideInVertically(spring(dampingRatio = 0.8f, stiffness = 300f)) { it },
-                exit = slideOutVertically(tween(250)) { it },
+                enter = burbujaEntra(),
+                exit = burbujaSale(),
             ) {
                 ultimo?.let { a ->
                     key(a.id) {

@@ -11,6 +11,8 @@ import android.content.Context
 import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
@@ -205,11 +207,6 @@ fun Perfil(
     fun cuenta(e: String) = lista.count { it.estado == e }.toString()
 
     var verVistos by rememberSaveable { mutableStateOf(false) }
-    if (verVistos) {
-        BackHandler(atrasLibre) { verVistos = false }
-        Vistos(lista, almacen, abrir) { verVistos = false }
-        return
-    }
 
     Box(Modifier.fillMaxSize()) {
         Column(
@@ -239,6 +236,12 @@ fun Perfil(
             alAgregar, Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(end = 16.dp, bottom = 84.dp),
             shape = CircleShape, containerColor = colores.primary,
         ) { Dibujo(Icono.MAS, colores.onPrimary, 22.dp) }
+        androidx.compose.animation.AnimatedVisibility(verVistos, enter = burbujaEntra(), exit = burbujaSale()) {
+            BackHandler(atrasLibre) { verVistos = false }
+            Box(Modifier.fillMaxSize().fondoVivo().pointerInput(Unit) { detectTapGestures { } }) {
+                Vistos(lista, almacen, abrir) { verVistos = false }
+            }
+        }
     }
     if (editando) {
         var texto by remember { mutableStateOf(nombre) }
@@ -270,7 +273,6 @@ private fun Vistos(lista: List<Anime>, almacen: Almacen, abrir: (Anime) -> Unit,
         item(key = "titulo", span = { GridItemSpan(maxLineSpan) }) {
             Row(Modifier.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 BotonRedondo(Icono.ATRAS, alTocar = volver)
-                Text("Animes vistos · ${vistos.size}", Modifier.padding(start = 12.dp), style = MaterialTheme.typography.titleLarge, color = colores.onBackground)
             }
         }
         items(vistos, key = { it.id }) { Poster(it, almacen, Modifier.fillMaxWidth(), abrir) }
