@@ -4,6 +4,13 @@ package com.kuuzeeai.mita
 
 import android.annotation.SuppressLint
 import android.content.Intent
+import android.os.Bundle
+import android.view.ViewGroup
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import android.net.Uri
 import android.webkit.WebChromeClient
 import android.webkit.WebView
@@ -22,8 +29,6 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -44,7 +49,7 @@ function onYouTubeIframeAPIReady(){p=new YT.Player('v',{width:'100%',height:'100
  events:{onReady:function(){listo=true;p.playVideo()}}})}
 function estado(){return listo?[p.getCurrentTime(),p.getDuration(),p.getPlayerState()]:[0,0,-1]}
 </script>
-<style>html,body,iframe{width:100%;height:100%;overflow:hidden}</style>
+<style>html,body{margin:0;height:100%;overflow:hidden}iframe{position:fixed;left:0;top:0;width:100vw;height:100vh;border:0}</style>
 """
 
 private fun reloj(s: Float) = "%02d:%02d".format(s.toInt() / 60, s.toInt() % 60)
@@ -55,9 +60,11 @@ private fun reloj(s: Float) = "%02d:%02d".format(s.toInt() / 60, s.toInt() % 60)
 fun Trailer(url: String, cerrar: () -> Unit) {
     val id = Uri.parse(url).getQueryParameter("v").orEmpty().filter { it.isLetterOrDigit() || it == '-' || it == '_' }
     val ctx = LocalContext.current
-    Dialog(cerrar, DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+    run {
         val web = remember {
             WebView(ctx).apply {
+                // Sin alto fijo el video queda en 0 px: se oye pero no se ve
+                layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
                 settings.javaScriptEnabled = true
                 settings.domStorageEnabled = true
                 settings.mediaPlaybackRequiresUserGesture = false
@@ -93,15 +100,14 @@ fun Trailer(url: String, cerrar: () -> Unit) {
             }
         }
         val colores = MaterialTheme.colorScheme
-        Box(Modifier.fillMaxSize().background(Color.Black)) {
-            AndroidView({ web }, Modifier.align(Alignment.Center).fillMaxWidth().aspectRatio(16f / 9f))
-            BotonRedondo(Icono.ATRAS, Modifier.statusBarsPadding().padding(12.dp), alTocar = cerrar)
-            Column(
-                Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(horizontal = 20.dp, vertical = 16.dp),
-                Arrangement.spacedBy(10.dp), Alignment.CenterHorizontally,
-            ) {
-                TextButton({ runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } }) { Text("Abrir en YouTube", color = Color.White) }
-                Surface(shape = CircleShape, color = colores.secondaryContainer, contentColor = colores.onSecondaryContainer, modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.fillMaxSize().background(Color.Black).displayCutoutPadding()) {
+            Box(Modifier.weight(1f).fillMaxWidth()) {
+                AndroidView({ web }, Modifier.fillMaxSize())
+            }
+            Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
+                BotonRedondo(Icono.ATRAS, alTocar = cerrar)
+                TextButton({ runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } }) { Text("YouTube", color = Color.White) }
+                Surface(shape = CircleShape, color = colores.secondaryContainer, contentColor = colores.onSecondaryContainer, modifier = Modifier.weight(1f)) {
                     Row(Modifier.padding(horizontal = 6.dp, vertical = 2.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
                         IconButton({ web.evaluateJavascript(if (jugando) "p.pauseVideo()" else "p.playVideo()", null) }, Modifier.size(40.dp)) {
                             val tinta = colores.onSecondaryContainer
@@ -126,5 +132,20 @@ fun Trailer(url: String, cerrar: () -> Unit) {
                 }
             }
         }
+    }
+}
+
+/** Pantalla del tráiler: siempre en horizontal y sin las barras del sistema. */
+class TrailerActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        WindowCompat.getInsetsController(window, window.decorView).run {
+            systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            hide(WindowInsetsCompat.Type.systemBars())
+        }
+        Opc.cargar(this)
+        val url = intent.getStringExtra("url").orEmpty()
+        setContent { Tema(true, Opc.paleta, true) { Trailer(url) { finish() } } }
     }
 }

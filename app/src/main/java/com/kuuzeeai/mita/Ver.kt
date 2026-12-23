@@ -40,15 +40,13 @@ fun DondeVer(a: Anime, trailer: String) {
     fun abrir(url: String) { runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } }
     Column {
         Text("Dónde ver", style = MaterialTheme.typography.titleMediumEmphasized, color = MaterialTheme.colorScheme.onBackground)
-        var viendo by remember { mutableStateOf(false) }
         FlowRow(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            if (trailer.startsWith("https://")) Chip("Tráiler", true) { viendo = true }
+            if (trailer.startsWith("https://")) Chip("Tráiler", true) { ctx.startActivity(Intent(ctx, TrailerActivity::class.java).putExtra("url", trailer)) }
             sitios?.forEach { (nombre, url) -> Chip(nombre) { abrir(url) } }
             if (sitios?.isEmpty() == true) Chip("Buscar en JustWatch") {
                 abrir("https://www.justwatch.com/es/buscar?q=" + URLEncoder.encode(a.nombre, "UTF-8"))
             }
         }
-        if (viendo) Trailer(trailer) { viendo = false }
     }
 }
 
