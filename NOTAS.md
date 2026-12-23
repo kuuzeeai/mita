@@ -38,3 +38,4 @@ App Android para guardar animes vistos (galería, formulario con portada, buscad
 - 23 dic: tráiler con los controles de YouTube, sin barra propia, arranca solo. Sin probar.
 - 23 dic: burbujas de Perfil animadas, título de portadas (sin/dentro/fuera) en Ajustes, temporadas sin nombre por defecto, Viendo ahora primero. Sin probar.
 - 23 dic: Calendario semanal en Inicio (Calendario.kt), solo nombre del día, AniList 7 días. Sin probar.
+- 23 dic: calendario de primera sección y portadas de 140 dp. Sin probar.

@@ -178,6 +178,7 @@ fun Inicio(lista: List<Anime>, almacen: Almacen, abrir: (Anime) -> Unit, estreno
         .map { (g, _) -> g to lista.filter { g in it.listaGeneros() } }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 110.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
         item(key = "carrusel") { Carrusel(destacados, almacen, abrir) }
+        item(key = "calendario") { Calendario(lista, abrir, estreno) }
         val viendo = lista.filter { it.estado == "Viendo" }
         if (viendo.isNotEmpty()) item(key = "viendo") {
             Column {
@@ -187,7 +188,6 @@ fun Inicio(lista: List<Anime>, almacen: Almacen, abrir: (Anime) -> Unit, estreno
                 }
             }
         }
-        item(key = "calendario") { Calendario(lista, abrir, estreno) }
         item(key = "temporada0") { Temporada("Esta temporada", 0, lista, estreno) }
         item(key = "temporada1") { Temporada("Próxima temporada", 1, lista, estreno) }
         val visibles = secciones.filter { it.second.isNotEmpty() }

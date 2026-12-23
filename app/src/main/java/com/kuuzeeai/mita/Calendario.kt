@@ -110,7 +110,7 @@ fun Calendario(lista: List<Anime>, abrir: (Anime) -> Unit, estreno: (Int) -> Uni
                     LazyRow(contentPadding = PaddingValues(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         items(delDia, key = { it.id }) { e ->
                             val mio = lista.firstOrNull { e.id in it.idsAniList() }
-                            ConTitulo(e.nombre, Modifier.width(120.dp).tocable { if (mio != null) abrir(mio) else estreno(e.id) }) {
+                            ConTitulo(e.nombre, Modifier.width(140.dp).tocable { if (mio != null) abrir(mio) else estreno(e.id) }) {
                                 AsyncImage(e.portada, e.nombre, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                                 Pill(Modifier.align(Alignment.TopStart).padding(6.dp), "Ep ${e.episodio}")
                             }
