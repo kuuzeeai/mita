@@ -81,7 +81,7 @@ private fun Carrusel(lista: List<Anime>, almacen: Almacen, abrir: (Anime) -> Uni
     val colores = MaterialTheme.colorScheme
     LaunchedEffect(pager.settledPage, lista.size, Opc.carrusel) {
         if (lista.size < 2 || !Opc.carrusel) return@LaunchedEffect
-        delay(3000)
+        delay(2000)
         pager.animateScrollToPage((pager.currentPage + 1) % lista.size, animationSpec = tween(350, easing = FastOutSlowInEasing))
     }
     Box {
@@ -126,7 +126,10 @@ fun Inicio(lista: List<Anime>, almacen: Almacen, abrir: (Anime) -> Unit, estreno
         }
         return
     }
-    val destacados = lista.sortedWith(compareByDescending<Anime> { it.favorito }.thenByDescending { it.puntos() }.thenByDescending { it.id }).take(5)
+    // Cinco distintos cada día: la fecha local es la semilla del sorteo
+    val ahora = System.currentTimeMillis()
+    val dia = (ahora + java.util.TimeZone.getDefault().getOffset(ahora)) / 86_400_000
+    val destacados = lista.sortedBy { it.id }.shuffled(kotlin.random.Random(dia)).take(5)
     val secciones = listOf(
         "Viendo ahora" to lista.filter { it.estado == "Viendo" },
         "Favoritos" to lista.filter { it.favorito },

@@ -116,7 +116,7 @@ fun Detalle(a: Anime, almacen: Almacen, volver: () -> Unit, editar: () -> Unit, 
                     Text("Mis notas", style = MaterialTheme.typography.titleMediumEmphasized, color = colores.onBackground)
                     Text(a.notas, color = colores.onSurfaceVariant)
                 }
-                if (ficha != null) Extras(ficha, almacen) { grande = it }
+                if (ficha != null) Extras(ficha, almacen, guardar != null) { grande = it }
                 Spacer(Modifier.height(24.dp))
             }
         }
@@ -148,7 +148,7 @@ fun Detalle(a: Anime, almacen: Almacen, volver: () -> Unit, editar: () -> Unit, 
 }
 
 @Composable
-private fun Extras(f: JSONObject, almacen: Almacen, ver: (String) -> Unit) {
+private fun Extras(f: JSONObject, almacen: Almacen, conRelacionados: Boolean, ver: (String) -> Unit) {
     val colores = MaterialTheme.colorScheme
     val ctx = LocalContext.current
     @Composable fun titulo(t: String) = Text(t, style = MaterialTheme.typography.titleMediumEmphasized, color = colores.onBackground)
@@ -203,7 +203,7 @@ private fun Extras(f: JSONObject, almacen: Almacen, ver: (String) -> Unit) {
         }
     }
     val relacionados = textos("relacionados")
-    if (relacionados.isNotEmpty()) {
+    if (conRelacionados && relacionados.isNotEmpty()) {
         titulo("Relacionados")
         relacionados.forEach { Text(it, color = colores.onSurfaceVariant) }
     }

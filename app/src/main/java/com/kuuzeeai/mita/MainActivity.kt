@@ -109,7 +109,7 @@ fun App(almacen: Almacen) {
                 Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 12.dp),
                 Arrangement.spacedBy(10.dp), Alignment.CenterVertically,
             ) {
-                Glass(backdrop, padding = PaddingValues(6.dp)) {
+                Glass(backdrop, padding = PaddingValues(5.dp)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         listOf(Triple(0, "Inicio", Icono.CASA), Triple(2, "Viendo", Icono.MARCADOR), Triple(3, "Perfil", Icono.PERSONA))
                             .forEach { (i, nombre, icono) ->
@@ -117,7 +117,7 @@ fun App(almacen: Almacen) {
                                 Row(
                                     Modifier.clip(CircleShape).background(colores.primary.copy(alpha = if (activo) 0.14f else 0f))
                                         .tocable { tab = i }.animateContentSize(spring(dampingRatio = 0.7f, stiffness = 420f))
-                                        .height(44.dp).padding(horizontal = 18.dp),
+                                        .height(38.dp).padding(horizontal = 14.dp),
                                     Arrangement.spacedBy(8.dp), Alignment.CenterVertically,
                                 ) {
                                     Dibujo(icono, if (activo) colores.primary else colores.onSurface)
@@ -128,7 +128,7 @@ fun App(almacen: Almacen) {
                 }
                 Glass(backdrop) {
                     Box(
-                        Modifier.tocable { tab = 1; busqueda.teclado++ }.size(56.dp).background(colores.primary.copy(alpha = if (tab == 1) 0.14f else 0f), CircleShape),
+                        Modifier.tocable { tab = 1; busqueda.teclado++ }.size(48.dp).background(colores.primary.copy(alpha = if (tab == 1) 0.14f else 0f), CircleShape),
                         Alignment.Center,
                     ) { Dibujo(Icono.LUPA, if (tab == 1) colores.primary else colores.onSurface) }
                 }

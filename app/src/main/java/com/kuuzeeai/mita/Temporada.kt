@@ -265,7 +265,7 @@ fun Temporada(titulo: String, salto: Int, lista: List<Anime>, abrir: (Int) -> Un
     }
 }
 
-private fun porNombre(texto: String) = anilist(
+internal fun porNombre(texto: String) = anilist(
     "query(\$s:String){Page(perPage:18){media(search:\$s,type:ANIME,isAdult:false,sort:SEARCH_MATCH){id title{romaji english} coverImage{extraLarge} relations{edges{relationType node{id format}}}}}}",
     JSONObject().put("s", texto),
 ).getJSONObject("Page").getJSONArray("media").objetos()

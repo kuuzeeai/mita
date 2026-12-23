@@ -85,6 +85,8 @@ fun Buscar(lista: List<Anime>, almacen: Almacen, e: EstadoBusqueda, abrir: (Anim
     val colores = MaterialTheme.colorScheme
     val consulta = e.texto.trim()
     val red = buscarAniList(consulta)
+    val imdb = buscarImdb(consulta)
+    val tocarImdb = alTocarImdb(abrirRed)
 
     LazyVerticalGrid(
         GridCells.Fixed(Opc.columnas), Modifier.fillMaxSize().statusBarsPadding().imePadding(), state = rejilla,
@@ -138,6 +140,7 @@ fun Buscar(lista: List<Anime>, almacen: Almacen, e: EstadoBusqueda, abrir: (Anim
         }
         items(resultado.animes, key = { it.id }) { Poster(it, almacen, Modifier.animateItem().fillMaxWidth(), abrir) }
         if (consulta.length >= 3) enRed(red, lista) { foco.clearFocus(); abrirRed(it) }
+        if (consulta.length >= 3) enImdb(imdb, lista) { foco.clearFocus(); tocarImdb(it) }
     }
 
     if (hoja) ModalBottomSheet({ hoja = false }, containerColor = colores.background) {
