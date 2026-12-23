@@ -92,7 +92,7 @@ fun Ajustes(modo: Int, alCambiarTema: (Int) -> Unit, alExportar: (Uri) -> Unit, 
                     runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/kuuzeeai/mita/issues/new"))) }
                 }
                 val version = remember { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName.orEmpty() }
-                Text("Mita $version", Modifier.align(Alignment.CenterHorizontally), color = c.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                Text("思い出 $version", Modifier.align(Alignment.CenterHorizontally), color = c.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
             }
             "copia" -> Pagina("Copia de seguridad", "Animes, fotos, perfil y ajustes", R.drawable.ic_nube, MaterialShapes.Cookie9Sided.toShape(), { pagina = "" }) {
                 Bloque(0, "Guardar") {

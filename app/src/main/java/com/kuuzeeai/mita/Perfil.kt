@@ -126,7 +126,7 @@ private fun Carnet(
                     c.save()
                     c.translate(size.width * 0.93f, 0f)
                     c.rotate(90f)
-                    c.drawText("MITA   MITA   MITA   MITA   MITA", pincel.textSize * 0.8f, pincel.textSize * 0.35f, pincel)
+                    c.drawText("思い出   思い出   思い出   思い出   思い出", pincel.textSize * 0.8f, pincel.textSize * 0.35f, pincel)
                     c.restore()
                 }
             },

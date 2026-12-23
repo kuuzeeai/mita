@@ -40,3 +40,4 @@ App Android para guardar animes vistos (galería, formulario con portada, buscad
 - 23 dic: Calendario semanal en Inicio (Calendario.kt), solo nombre del día, AniList 7 días. Sin probar.
 - 23 dic: calendario de primera sección y portadas de 140 dp. Sin probar.
 - 23 dic: títulos de sección más pequeños. Sin probar.
+- 23 dic: la app ahora se llama 思い出 (nombre visible; carpeta, paquete y repo siguen como mita). Sin probar.

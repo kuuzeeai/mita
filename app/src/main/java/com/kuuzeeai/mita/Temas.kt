@@ -19,7 +19,7 @@ import kotlin.random.Random
 /** Mismas paletas que Gallery; tono < 0 = el azul original de Mita. */
 class Paleta(val nombre: String, val tono: Float)
 val PALETAS = listOf(
-    Paleta("Mita", -1f), Paleta("Orion", 255f), Paleta("Océano", 205f), Paleta("Bosque", 140f),
+    Paleta("思い出", -1f), Paleta("Orion", 255f), Paleta("Océano", 205f), Paleta("Bosque", 140f),
     Paleta("Atardecer", 20f), Paleta("Rosa", 335f), Paleta("Lavanda", 282f), Paleta("Menta", 168f),
 )
 
