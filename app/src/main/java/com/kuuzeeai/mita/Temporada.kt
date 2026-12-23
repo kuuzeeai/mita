@@ -54,7 +54,7 @@ private val RELACIONES = mapOf("SEQUEL" to "Secuela", "PREQUEL" to "Precuela", "
     "ALTERNATIVE" to "Alternativa", "PARENT" to "Historia principal", "SUMMARY" to "Resumen", "CHARACTER" to "Personajes")
 private val ROLES = mapOf("MAIN" to "Principal", "SUPPORTING" to "Secundario", "BACKGROUND" to "Fondo")
 
-private fun anilist(consulta: String, variables: JSONObject = JSONObject()): JSONObject {
+internal fun anilist(consulta: String, variables: JSONObject = JSONObject()): JSONObject {
     val con = URL("https://graphql.anilist.co").openConnection() as HttpURLConnection
     con.connectTimeout = 10_000
     con.readTimeout = 15_000

@@ -4,6 +4,7 @@ package com.kuuzeeai.mita
 
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -95,30 +96,35 @@ fun Buscar(lista: List<Anime>, almacen: Almacen, e: EstadoBusqueda, abrir: (Anim
     ) {
         item(key = "barra", span = { GridItemSpan(maxLineSpan) }) {
             Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
-                OutlinedTextField(
+                androidx.compose.foundation.text.BasicTextField(
                     value = e.texto,
                     onValueChange = { e.texto = it },
-                    placeholder = { Text("Buscar anime...") },
-                    leadingIcon = { Dibujo(Icono.LUPA, colores.onSurfaceVariant, 20.dp) },
-                    trailingIcon = {
-                        if (e.texto.isNotBlank()) IconButton({ e.texto = "" }) { Dibujo(Icono.CERRAR, colores.onSurfaceVariant, 16.dp) }
-                    },
                     singleLine = true,
+                    textStyle = MaterialTheme.typography.bodyLarge.copy(color = colores.onSurface),
+                    cursorBrush = androidx.compose.ui.graphics.SolidColor(colores.primary),
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                     keyboardActions = KeyboardActions(onSearch = { foco.clearFocus() }),
-                    shape = RoundedCornerShape(50),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedContainerColor = colores.surface.copy(alpha = 0.9f),
-                        unfocusedContainerColor = colores.surface.copy(alpha = 0.7f),
-                        focusedBorderColor = colores.primary.copy(alpha = 0.5f),
-                        unfocusedBorderColor = colores.outlineVariant,
-                    ),
                     modifier = Modifier.weight(1f).focusRequester(campo),
+                    decorationBox = { escribir ->
+                        Row(
+                            Modifier.height(44.dp).clip(CircleShape).background(colores.surface.copy(alpha = 0.8f))
+                                .border(1.dp, colores.outlineVariant, CircleShape).padding(horizontal = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Dibujo(Icono.LUPA, colores.onSurfaceVariant, 18.dp)
+                            Spacer(Modifier.width(10.dp))
+                            Box(Modifier.weight(1f)) {
+                                if (e.texto.isEmpty()) Text("Buscar anime...", color = colores.onSurfaceVariant)
+                                escribir()
+                            }
+                            if (e.texto.isNotBlank()) Box(Modifier.tocable { e.texto = "" }.padding(6.dp)) { Dibujo(Icono.CERRAR, colores.onSurfaceVariant, 16.dp) }
+                        }
+                    },
                 )
                 Surface(
                     onClick = { foco.clearFocus(); hoja = true },
                     shape = RoundedCornerShape(50), color = colores.surface.copy(alpha = 0.7f), contentColor = colores.onSurface,
-                    border = BorderStroke(1.dp, colores.outlineVariant), modifier = Modifier.height(56.dp),
+                    border = BorderStroke(1.dp, colores.outlineVariant), modifier = Modifier.height(44.dp),
                 ) {
                     Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                         Dibujo(Icono.FILTRO, tam = 18.dp)

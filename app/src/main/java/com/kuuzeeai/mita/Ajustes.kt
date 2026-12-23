@@ -36,15 +36,16 @@ object Opc {
     var columnas by mutableIntStateOf(3)
     var rotar by mutableIntStateOf(2)
     var carrusel by mutableStateOf(true)
+    var rotarPortada by mutableStateOf(true)
     var fondo by mutableIntStateOf(0)
     var colores by mutableStateOf(listOf<Int>())
     private fun p(c: Context) = c.getSharedPreferences("mita_ui", Context.MODE_PRIVATE)
     fun cargar(c: Context) = p(c).let {
         paleta = it.getInt("paleta", 0); nota = it.getBoolean("nota", true); columnas = it.getInt("columnas", 3)
-        rotar = it.getInt("rotar", 2); carrusel = it.getBoolean("carrusel", true); fondo = it.getInt("fondo", 0)
+        rotar = it.getInt("rotar", 2); carrusel = it.getBoolean("carrusel", true); fondo = it.getInt("fondo", 0); rotarPortada = it.getBoolean("rotarPortada", true)
     }
     fun guardar(c: Context) = p(c).edit().putInt("paleta", paleta).putBoolean("nota", nota).putInt("columnas", columnas)
-        .putInt("rotar", rotar).putBoolean("carrusel", carrusel).putInt("fondo", fondo).apply()
+        .putInt("rotar", rotar).putBoolean("carrusel", carrusel).putInt("fondo", fondo).putBoolean("rotarPortada", rotarPortada).apply()
 }
 
 /** Entra desde abajo con retraso según su posición. */
@@ -159,7 +160,8 @@ fun Ajustes(modo: Int, alCambiarTema: (Int) -> Unit, alExportar: (Uri) -> Unit, 
                     Chips(listOf(0 to "Nunca", 2 to "2 s", 4 to "4 s", 6 to "6 s"), Opc.rotar) { cambiar { Opc.rotar = it } }
                     Nota("Cada cuánto cambia al abrir un anime.")
                 }
-                Bloque(3, "Inicio") { Interruptor("Carrusel automático", "Los destacados pasan solos cada 3 segundos.", Opc.carrusel) { cambiar { Opc.carrusel = it } } }
+                Bloque(2, "Ficha") { Interruptor("Portada que cambia", "La portada de la ficha rota como la foto de atrás.", Opc.rotarPortada) { cambiar { Opc.rotarPortada = it } } }
+                Bloque(3, "Inicio") { Interruptor("Carrusel automático", "Los destacados pasan solos cada 2 segundos.", Opc.carrusel) { cambiar { Opc.carrusel = it } } }
             }
         }
     }

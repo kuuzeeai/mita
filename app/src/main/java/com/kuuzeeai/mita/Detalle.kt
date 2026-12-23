@@ -64,6 +64,19 @@ fun Detalle(a: Anime, almacen: Almacen, volver: () -> Unit, editar: () -> Unit, 
         }
     }
 
+    val portadas = remember(a.portada, a.extra) {
+        val p = ficha?.optJSONArray("portadas")
+        (listOf(a.portada) + (0 until (p?.length() ?: 0)).map { p!!.getString(it) }).filter { it.isNotEmpty() }.distinct()
+    }
+    var cara by remember(portadas) { mutableIntStateOf(0) }
+    LaunchedEffect(portadas, Opc.rotarPortada, Opc.rotar) {
+        if (!Opc.rotarPortada) cara = 0
+        while (Opc.rotarPortada && portadas.size > 1) {
+            delay((if (Opc.rotar > 0) Opc.rotar else 2) * 1000L)
+            cara = (cara + 1) % portadas.size
+        }
+    }
+
     // El clickable vacío evita que los toques pasen a la pantalla de atrás
     Box(Modifier.fillMaxSize().background(colores.background).clickable(null, null) {}) {
         Column(Modifier.fillMaxSize().verticalScroll(scroll).navigationBarsPadding()) {
@@ -76,7 +89,9 @@ fun Detalle(a: Anime, almacen: Almacen, volver: () -> Unit, editar: () -> Unit, 
                     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.7f to Color.Transparent, 1f to colores.background)))
                 }
                 Row(Modifier.align(Alignment.BottomStart).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                    Foto(a, almacen, Modifier.width(130.dp).aspectRatio(0.68f).clip(MaterialTheme.shapes.large))
+                    Crossfade(portadas.getOrElse(cara) { a.portada }, Modifier.width(130.dp).aspectRatio(0.68f).clip(MaterialTheme.shapes.large), tween(600), label = "portada") {
+                        Foto(a, almacen, Modifier.fillMaxSize(), imagen = it)
+                    }
                     Column(Modifier.weight(1f).align(Alignment.Bottom)) {
                         Text(a.nombre, color = colores.onBackground, style = MaterialTheme.typography.headlineSmallEmphasized, maxLines = 3, overflow = TextOverflow.Ellipsis)
                         val alt = ficha?.optString("alt").orEmpty()
@@ -101,6 +116,7 @@ fun Detalle(a: Anime, almacen: Almacen, volver: () -> Unit, editar: () -> Unit, 
                 if (a.listaGeneros().isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     a.listaGeneros().forEach { Etiqueta(it) }
                 }
+                DondeVer(a, ficha?.optString("trailer").orEmpty())
                 if (a.sinopsis.isNotBlank()) Column {
                     Text("Sinopsis", style = MaterialTheme.typography.titleMediumEmphasized, color = colores.onBackground)
                     var abierta by remember(a.id) { mutableStateOf(false) }
@@ -207,8 +223,6 @@ private fun Extras(f: JSONObject, almacen: Almacen, conRelacionados: Boolean, ve
         titulo("Relacionados")
         relacionados.forEach { Text(it, color = colores.onSurfaceVariant) }
     }
-    val trailer = f.optString("trailer")
-    if (trailer.startsWith("https://")) Button({ runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(trailer))) } }) { Text("Ver tráiler") }
 }
 
 @Composable

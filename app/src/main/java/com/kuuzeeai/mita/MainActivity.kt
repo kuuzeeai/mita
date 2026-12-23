@@ -107,17 +107,17 @@ fun App(almacen: Almacen) {
             }
             Row(
                 Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 12.dp),
-                Arrangement.spacedBy(10.dp), Alignment.CenterVertically,
+                Arrangement.spacedBy(8.dp), Alignment.CenterVertically,
             ) {
                 Glass(backdrop, padding = PaddingValues(5.dp)) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(0.dp)) {
                         listOf(Triple(0, "Inicio", Icono.CASA), Triple(2, "Viendo", Icono.MARCADOR), Triple(3, "Perfil", Icono.PERSONA))
                             .forEach { (i, nombre, icono) ->
                                 val activo = tab == i
                                 Row(
                                     Modifier.clip(CircleShape).background(colores.primary.copy(alpha = if (activo) 0.14f else 0f))
                                         .tocable { tab = i }.animateContentSize(spring(dampingRatio = 0.7f, stiffness = 420f))
-                                        .height(38.dp).padding(horizontal = 14.dp),
+                                        .height(38.dp).padding(horizontal = 9.dp),
                                     Arrangement.spacedBy(8.dp), Alignment.CenterVertically,
                                 ) {
                                     Dibujo(icono, if (activo) colores.primary else colores.onSurface)

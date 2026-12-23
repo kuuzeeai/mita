@@ -32,3 +32,4 @@ App Android para guardar animes vistos (galería, formulario con portada, buscad
 - 22 dic: icono del gatito (drawable-nodpi/gato.png, adaptativo); lista de vistos sin título; animación burbuja desde abajo (Burbuja.kt) en vistos, detalle, estreno, ajustes y formulario. Sin probar.
 - 22 dic: burbuja más lenta. Sin probar.
 - 23 dic: barra más pequeña, búsqueda con sección IMDb (Imdb.kt, API no oficial), sin "Relacionados" en guardados, carrusel cada 2 s con 5 animes distintos por día. Sin probar.
+- 23 dic: barra más corta, buscador 44 dp, Dónde ver + tráiler (Ver.kt), carrusel 6 en bucle y sin quedarse a medias, portada de ficha que cambia (Ajustes). Sin probar.

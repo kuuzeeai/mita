@@ -35,6 +35,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import androidx.compose.foundation.interaction.collectIsDraggedAsState
 
 /** Encuadre guardado de una foto de atrás (-1..1); centrada si no se ajustó. */
 fun posicion(extra: String, archivo: String): Pair<Float, Float> = runCatching {
@@ -77,16 +80,31 @@ private fun Aparecer(orden: Int, content: @Composable () -> Unit) {
 
 @Composable
 private fun Carrusel(lista: List<Anime>, almacen: Almacen, abrir: (Anime) -> Unit) {
-    val pager = rememberPagerState { lista.size }
+    val n = lista.size
+    if (n == 0) return
+    // Muchas páginas repetidas: después del último viene otra vez el primero, en ambos sentidos
+    val pager = rememberPagerState(initialPage = if (n > 1) n * 500 else 0) { if (n > 1) n * 1000 else 1 }
     val colores = MaterialTheme.colorScheme
-    LaunchedEffect(pager.settledPage, lista.size, Opc.carrusel) {
-        if (lista.size < 2 || !Opc.carrusel) return@LaunchedEffect
-        delay(2000)
-        pager.animateScrollToPage((pager.currentPage + 1) % lista.size, animationSpec = tween(350, easing = FastOutSlowInEasing))
+    val arrastrando by pager.interactionSource.collectIsDraggedAsState()
+    LaunchedEffect(pager, arrastrando, Opc.carrusel, n) {
+        if (arrastrando) return@LaunchedEffect
+        while (n > 1) {
+            val aMedias = kotlin.math.abs(pager.currentPageOffsetFraction) > 0.001f
+            delay(if (aMedias) 250L else 2000L)
+            if (pager.isScrollInProgress) continue
+            val quedo = kotlin.math.abs(pager.currentPageOffsetFraction) > 0.001f
+            if (!quedo && !Opc.carrusel) continue
+            try {
+                pager.animateScrollToPage(pager.currentPage + if (quedo) 0 else 1, animationSpec = tween(350, easing = FastOutSlowInEasing))
+            } catch (e: kotlin.coroutines.cancellation.CancellationException) {
+                // Un toque corta la animación: el bucle sigue y la acomoda
+                currentCoroutineContext().ensureActive()
+            }
+        }
     }
     Box {
         HorizontalPager(pager) { pagina ->
-            val a = lista.getOrNull(pagina) ?: return@HorizontalPager
+            val a = lista[pagina % n]
             Box(Modifier.fillMaxWidth().height(430.dp).tocable { abrir(a) }) {
                 Foto(a, almacen, Modifier.fillMaxSize().graphicsLayer {
                     // Paralaje: el fondo se mueve más lento que la página
@@ -109,7 +127,7 @@ private fun Carrusel(lista: List<Anime>, almacen: Almacen, abrir: (Anime) -> Uni
         }
         Row(Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = 6.dp), Arrangement.spacedBy(4.dp)) {
             repeat(lista.size) { i ->
-                val activo = i == pager.currentPage
+                val activo = i == pager.currentPage % n
                 Box(Modifier.size(if (activo) 14.dp else 5.dp, 5.dp).clip(CircleShape).background(colores.onSurface.copy(alpha = if (activo) 0.9f else 0.3f)))
             }
         }
@@ -126,10 +144,10 @@ fun Inicio(lista: List<Anime>, almacen: Almacen, abrir: (Anime) -> Unit, estreno
         }
         return
     }
-    // Cinco distintos cada día: la fecha local es la semilla del sorteo
+    // Seis distintos cada día: la fecha local es la semilla del sorteo
     val ahora = System.currentTimeMillis()
     val dia = (ahora + java.util.TimeZone.getDefault().getOffset(ahora)) / 86_400_000
-    val destacados = lista.sortedBy { it.id }.shuffled(kotlin.random.Random(dia)).take(5)
+    val destacados = lista.sortedBy { it.id }.shuffled(kotlin.random.Random(dia)).take(6)
     val secciones = listOf(
         "Viendo ahora" to lista.filter { it.estado == "Viendo" },
         "Favoritos" to lista.filter { it.favorito },
