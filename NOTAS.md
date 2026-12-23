@@ -46,3 +46,4 @@ App Android para guardar animes vistos (galería, formulario con portada, buscad
 - 23 dic: quitado el botón "Pegar de Jikai" (el proyecto Jikai ya no existe). Sin probar.
 - 23 dic: deslizar para actualizar propio en Recarga.kt (huellas del gato, en Inicio). Sin probar.
 - 23 dic: recarga rehecha estilo líquido (gota que se estira, se suelta y gira; rebote al final). Sin probar.
+- 23 dic: recarga solo con la mascota (sin aro, gotas ni onda). Sin probar.

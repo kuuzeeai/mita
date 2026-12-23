@@ -18,7 +18,8 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import kotlin.math.PI
@@ -29,6 +30,8 @@ import kotlin.math.sin
 @Composable
 fun RecargaBox(refrescando: Boolean, alRefrescar: () -> Unit, modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit) {
     val estado = rememberPullToRefreshState()
+    // La lista baja lo que mide la barra de estado más el hueco del gato, para no taparlo.
+    val barra = WindowInsets.statusBars.getTop(LocalDensity.current)
     val visible by remember { derivedStateOf { estado.distanceFraction > 0.01f } }
     // 0 = gota colgando, 1 = ya se soltó y está cargando (con rebote).
     val suelta = animateFloatAsState(if (refrescando) 1f else 0f, spring(0.45f, 260f), label = "suelta")
@@ -87,23 +90,10 @@ fun RecargaBox(refrescando: Boolean, alRefrescar: () -> Unit, modifier: Modifier
                         drawCircle(color, ra, arriba)
                         cabeza(gota, r)
                     } else {
-                        // Se suelta: onda que se abre y el resto de la gota vuelve arriba.
-                        val onda = s.coerceIn(0f, 1f)
-                        drawCircle(color.copy(alpha = 0.25f * (1f - onda)), (14f + 34f * onda).dp.toPx(), centro, style = Stroke(1.5f.dp.toPx()))
-                        drawCircle(color, 5.dp.toPx() * (1f - onda), Offset(x, 2.dp.toPx()))
-                        // Tres gotas salen del centro, giran y vuelven a fundirse; el centro respira con sus orejas.
-                        val late = sin(fase * 4 * PI).toFloat()
-                        val nucleo = (9f + late).dp.toPx() * s
-                        for (i in 0..2) {
-                            val a = (fase + i / 3f) * 2 * PI.toFloat()
-                            val lejos = (0.5f + 0.5f * sin(fase * 4 * PI.toFloat() + i * 2.1f)) * s
-                            val d = (9f + 17f * lejos).dp.toPx()
-                            val g = centro + Offset(cos(a), sin(a)) * d
-                            val cuello = (1f - lejos * 1.25f).coerceAtLeast(0f)
-                            if (cuello > 0f) drawLine(color, centro, g, 9.dp.toPx() * cuello, StrokeCap.Round)
-                            drawCircle(color, (4.5f - lejos).dp.toPx() * s, g)
-                        }
-                        cabeza(centro, nucleo)
+                        // Se suelta: queda solo el gato, dando saltitos y ladeando la cabeza.
+                        val salto = kotlin.math.abs(sin(fase * 3 * PI).toFloat())
+                        val gato = centro + Offset(0f, (4f - 8f * salto).dp.toPx())
+                        rotate(sin(fase * 2 * PI).toFloat() * 14f, gato) { cabeza(gato, 13.dp.toPx() * s) }
                     }
                 }
             }
@@ -111,7 +101,7 @@ fun RecargaBox(refrescando: Boolean, alRefrescar: () -> Unit, modifier: Modifier
     ) {
         Box(
             Modifier.fillMaxSize().graphicsLayer {
-                translationY = (estado.distanceFraction.coerceIn(0f, 1.4f) * 80f + rebote.value * 16f).dp.toPx()
+                translationY = estado.distanceFraction.coerceIn(0f, 1.4f) * (barra + 80.dp.toPx()) + rebote.value * 16.dp.toPx()
             },
             content = content,
         )
