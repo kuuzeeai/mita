@@ -42,3 +42,4 @@ App Android para guardar animes vistos (galería, formulario con portada, buscad
 - 23 dic: títulos de sección más pequeños. Sin probar.
 - 23 dic: la app ahora se llama 思い出 (nombre visible; carpeta, paquete y repo siguen como mita). Sin probar.
 - 23 dic: pantalla de entrada (gatito + 思い出) y cargas nuevas: CargaGato en la ficha, portadas fantasma en Inicio (Carga.kt). Sin probar.
+- 23 dic: entrada de 1,5 s con más movimiento; carga sin anillo, gatito saltando. Sin probar.

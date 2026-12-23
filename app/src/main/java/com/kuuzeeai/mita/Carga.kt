@@ -14,56 +14,82 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import kotlin.math.PI
+import kotlin.math.sin
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import kotlinx.coroutines.delay
 
-/** Entrada: el gatito rebota, se escribe 思い出 y todo se desvanece. Menos de 1 s. */
+/** Entrada de 1,5 s: el gatito salta girando, cae, se menea, 思い出 brinca letra por letra y todo se agranda al irse. */
 @Composable
 fun Bienvenida() {
     var visto by rememberSaveable { mutableStateOf(false) }
     if (visto) return
-    val rebote = remember { Animatable(0.3f) }
-    val salida = remember { Animatable(1f) }
-    var letras by remember { mutableIntStateOf(0) }
-    LaunchedEffect(Unit) { rebote.animateTo(1f, spring(0.45f, Spring.StiffnessMediumLow)) }
+    val t = remember { Animatable(0f) }
     LaunchedEffect(Unit) {
-        delay(150)
-        while (letras < 3) { letras++; delay(110) }
-        delay(250)
-        salida.animateTo(0f, tween(220))
+        t.animateTo(1500f, tween(1500, easing = LinearEasing))
         visto = true
     }
     val c = MaterialTheme.colorScheme
+    // Avance 0..1 de un tramo, en milisegundos
+    fun tramo(de: Int, hasta: Int) = ((t.value - de) / (hasta - de)).coerceIn(0f, 1f)
     Column(
-        Modifier.fillMaxSize().graphicsLayer { alpha = salida.value }.background(c.background).pointerInput(Unit) {},
+        Modifier.fillMaxSize().graphicsLayer { alpha = 1f - tramo(1250, 1500) }.background(c.background).pointerInput(Unit) {},
         Arrangement.Center, Alignment.CenterHorizontally,
     ) {
         Image(painterResource(R.drawable.gato), null, Modifier.size(130.dp).graphicsLayer {
-            scaleX = rebote.value; scaleY = rebote.value
+            val sube = FastOutSlowInEasing.transform(tramo(0, 450))
+            val salto = sin(tramo(450, 750) * PI).toFloat()
+            val golpe = sin(tramo(750, 900) * PI).toFloat()
+            translationY = (1f - sube) * 320.dp.toPx() - salto * 45.dp.toPx()
+            rotationZ = (1f - sube) * -200f + (sin(tramo(850, 1250) * 4 * PI) * 12 * (1f - tramo(850, 1250))).toFloat()
+            val crece = 0.4f + 0.6f * sube + tramo(1250, 1500) * 0.6f
+            scaleX = crece * (1f + golpe * 0.18f)
+            scaleY = crece * (1f - golpe * 0.18f)
+            transformOrigin = TransformOrigin(0.5f, 0.9f)
         }.clip(MaterialTheme.shapes.extraLarge))
-        Spacer(Modifier.height(14.dp))
-        // Las letras que faltan quedan transparentes para que el texto no se mueva
-        Row { "思い出".forEachIndexed { i, l -> Text("$l", Modifier.graphicsLayer { alpha = if (i < letras) 1f else 0f }, color = c.onBackground, fontSize = 30.sp, fontWeight = FontWeight.Bold) } }
+        Spacer(Modifier.height(18.dp))
+        Row {
+            "思い出".forEachIndexed { i, l ->
+                Text("$l", Modifier.graphicsLayer {
+                    val p = tramo(450 + i * 130, 800 + i * 130)
+                    alpha = (p * 3f).coerceAtMost(1f)
+                    translationY = (1f - p) * 30.dp.toPx() - sin(p * PI).toFloat() * 18.dp.toPx()
+                    scaleX = 0.5f + 0.5f * p; scaleY = 0.5f + 0.5f * p
+                }, color = c.onBackground, fontSize = 30.sp, fontWeight = FontWeight.Bold)
+            }
+        }
     }
 }
 
-/** El gatito respirando dentro de un anillo que gira. */
+/** El gatito da saltitos: se aplasta al caer, se estira al subir y ladea la cabeza a cada lado. */
 @Composable
 fun CargaGato(modifier: Modifier = Modifier) {
     val bucle = rememberInfiniteTransition(label = "gato")
-    val giro by bucle.animateFloat(0f, 360f, infiniteRepeatable(tween(1100, easing = LinearEasing)), label = "giro")
-    val aire by bucle.animateFloat(0.88f, 1f, infiniteRepeatable(tween(800), RepeatMode.Reverse), label = "aire")
-    val tinta = MaterialTheme.colorScheme.primary
-    Box(modifier.size(84.dp), Alignment.Center) {
-        Canvas(Modifier.fillMaxSize().padding(2.dp)) { drawArc(tinta, giro, 100f, false, style = Stroke(3.dp.toPx(), cap = StrokeCap.Round)) }
-        Image(painterResource(R.drawable.gato), "Cargando", Modifier.size(58.dp).graphicsLayer { scaleX = aire; scaleY = aire }.clip(androidx.compose.foundation.shape.CircleShape))
+    // Dos saltos por vuelta, uno hacia cada lado
+    val t by bucle.animateFloat(0f, 2f, infiniteRepeatable(tween(1400, easing = LinearEasing)), label = "salto")
+    val sombra = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.15f)
+    fun alto() = sin((t % 1f) * PI).toFloat()
+    Box(modifier.size(100.dp, 120.dp), Alignment.BottomCenter) {
+        Canvas(Modifier.size(52.dp, 8.dp)) {
+            val k = 1f - alto() * 0.45f
+            drawOval(sombra, Offset(size.width * (1 - k) / 2, 0f), Size(size.width * k, size.height))
+        }
+        Image(painterResource(R.drawable.gato), "Cargando", Modifier.padding(bottom = 6.dp).size(68.dp).graphicsLayer {
+            val h = alto()
+            val aplaste = (1f - h * 4f).coerceAtLeast(0f)
+            translationY = -h * 34.dp.toPx()
+            rotationZ = h * if (t < 1f) 16f else -16f
+            scaleX = 1f + aplaste * 0.18f - h * 0.05f
+            scaleY = 1f - aplaste * 0.18f + h * 0.05f
+            transformOrigin = TransformOrigin(0.5f, 1f)
+        }.clip(androidx.compose.foundation.shape.CircleShape))
     }
 }
 
