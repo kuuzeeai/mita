@@ -35,3 +35,4 @@ App Android para guardar animes vistos (galería, formulario con portada, buscad
 - 23 dic: barra más corta, buscador 44 dp, Dónde ver + tráiler (Ver.kt), carrusel 6 en bucle y sin quedarse a medias, portada de ficha que cambia (Ajustes). Sin probar.
 - 23 dic: barra un poco mayor, chips chicos en Dónde ver, tráiler dentro de la app (Reproductor.kt, YouTube IFrame + barra tipo Gallery). Sin probar.
 - 23 dic: tráiler se oía sin verse (WebView sin alto); ahora en TrailerActivity en horizontal. Sin probar.
+- 23 dic: tráiler con los controles de YouTube, sin barra propia, arranca solo. Sin probar.
