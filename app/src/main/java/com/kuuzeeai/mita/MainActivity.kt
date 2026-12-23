@@ -214,6 +214,7 @@ fun App(almacen: Almacen) {
                     }
                 }
             }
+            Bienvenida()
         }
         // El último BackHandler gana: formulario, luego detalle, luego volver a Inicio
         BackHandler(tab != 0 && detalle == null && editando == null) { tab = 0 }

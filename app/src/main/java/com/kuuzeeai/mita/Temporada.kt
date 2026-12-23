@@ -183,7 +183,7 @@ fun Estreno(id: Int, almacen: Almacen, volver: () -> Unit, agregar: (Anime) -> U
     val r = datos
     Box(Modifier.fillMaxSize().background(colores.background).pointerInput(Unit) { detectTapGestures { } }, Alignment.Center) {
         when {
-            r == null -> LoadingIndicator(Modifier.size(72.dp))
+            r == null -> CargaGato()
             r.isFailure -> TextButton({ intento++ }) { Text("No se pudo cargar. Reintentar") }
             else -> {
                 val a = r.getOrThrow()
@@ -245,7 +245,7 @@ fun Temporada(titulo: String, salto: Int, lista: List<Anime>, abrir: (Int) -> Un
         Text(titulo, Modifier.padding(start = 12.dp, bottom = 8.dp), style = MaterialTheme.typography.titleLargeEmphasized, color = colores.onBackground)
         val r = datos
         when {
-            r == null -> LoadingIndicator(Modifier.padding(start = 12.dp))
+            r == null -> Fantasmas()
             r.isFailure -> TextButton({ intento++ }, Modifier.padding(start = 4.dp)) { Text("No se pudo cargar. Reintentar") }
             else -> LazyRow(contentPadding = PaddingValues(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 val nuevos = r.getOrThrow().filter { m -> m.getInt("id") !in ids && m.anteriores().none { it in ids } && m.titulos().none { normalizeForSearch(it) in mios } }

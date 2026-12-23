@@ -98,7 +98,7 @@ fun Calendario(lista: List<Anime>, abrir: (Anime) -> Unit, estreno: (Int) -> Uni
         }
         val r = datos
         when {
-            r == null -> LoadingIndicator(Modifier.padding(start = 12.dp))
+            r == null -> Fantasmas()
             r.isFailure -> TextButton({ intento++ }, Modifier.padding(start = 4.dp)) { Text("No se pudo cargar. Reintentar") }
             else -> {
                 val inicio = hoyCero().apply { add(Calendar.DAY_OF_MONTH, dia) }
