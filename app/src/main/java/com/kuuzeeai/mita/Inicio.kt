@@ -187,6 +187,7 @@ fun Inicio(lista: List<Anime>, almacen: Almacen, abrir: (Anime) -> Unit, estreno
                 }
             }
         }
+        item(key = "calendario") { Calendario(lista, abrir, estreno) }
         item(key = "temporada0") { Temporada("Esta temporada", 0, lista, estreno) }
         item(key = "temporada1") { Temporada("Próxima temporada", 1, lista, estreno) }
         val visibles = secciones.filter { it.second.isNotEmpty() }
