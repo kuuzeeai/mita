@@ -9,7 +9,7 @@ private val abajo = TransformOrigin(0.5f, 1f)
 
 /** Las pantallas suben desde abajo y se abren como una burbuja. */
 fun burbujaEntra(): EnterTransition =
-    scaleIn(spring(0.72f, 300f), 0.2f, abajo) + slideInVertically(spring(0.8f, 300f)) { it / 3 } + fadeIn(tween(160))
+    scaleIn(spring(0.75f, 140f), 0.2f, abajo) + slideInVertically(spring(0.82f, 140f)) { it / 3 } + fadeIn(tween(260))
 
 fun burbujaSale(): ExitTransition =
-    scaleOut(tween(240), 0.2f, abajo) + slideOutVertically(tween(240)) { it / 3 } + fadeOut(tween(220))
+    scaleOut(tween(380), 0.2f, abajo) + slideOutVertically(tween(380)) { it / 3 } + fadeOut(tween(340))
