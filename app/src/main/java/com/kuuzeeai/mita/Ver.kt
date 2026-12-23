@@ -5,6 +5,9 @@ package com.kuuzeeai.mita
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.material3.*
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.runtime.*
@@ -37,12 +40,23 @@ fun DondeVer(a: Anime, trailer: String) {
     fun abrir(url: String) { runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } }
     Column {
         Text("Dónde ver", style = MaterialTheme.typography.titleMediumEmphasized, color = MaterialTheme.colorScheme.onBackground)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (trailer.startsWith("https://")) Button({ abrir(trailer) }) { Text("Ver tráiler") }
-            sitios?.forEach { (nombre, url) -> FilledTonalButton({ abrir(url) }) { Text(nombre) } }
-            if (sitios?.isEmpty() == true) FilledTonalButton({
+        var viendo by remember { mutableStateOf(false) }
+        FlowRow(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            if (trailer.startsWith("https://")) Chip("Tráiler", true) { viendo = true }
+            sitios?.forEach { (nombre, url) -> Chip(nombre) { abrir(url) } }
+            if (sitios?.isEmpty() == true) Chip("Buscar en JustWatch") {
                 abrir("https://www.justwatch.com/es/buscar?q=" + URLEncoder.encode(a.nombre, "UTF-8"))
-            }) { Text("Buscar en JustWatch") }
+            }
         }
+        if (viendo) Trailer(trailer) { viendo = false }
     }
+}
+
+@Composable
+private fun Chip(texto: String, fuerte: Boolean = false, tocar: () -> Unit) {
+    val c = MaterialTheme.colorScheme
+    Text(
+        texto, Modifier.tocable { tocar() }.clip(CircleShape).background(if (fuerte) c.primary else c.secondaryContainer).padding(14.dp, 7.dp),
+        style = MaterialTheme.typography.labelMedium, color = if (fuerte) c.onPrimary else c.onSecondaryContainer,
+    )
 }

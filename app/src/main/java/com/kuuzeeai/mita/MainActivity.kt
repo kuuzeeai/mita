@@ -117,7 +117,7 @@ fun App(almacen: Almacen) {
                                 Row(
                                     Modifier.clip(CircleShape).background(colores.primary.copy(alpha = if (activo) 0.14f else 0f))
                                         .tocable { tab = i }.animateContentSize(spring(dampingRatio = 0.7f, stiffness = 420f))
-                                        .height(38.dp).padding(horizontal = 9.dp),
+                                        .height(41.dp).padding(horizontal = 12.dp),
                                     Arrangement.spacedBy(8.dp), Alignment.CenterVertically,
                                 ) {
                                     Dibujo(icono, if (activo) colores.primary else colores.onSurface)
@@ -128,7 +128,7 @@ fun App(almacen: Almacen) {
                 }
                 Glass(backdrop) {
                     Box(
-                        Modifier.tocable { tab = 1; busqueda.teclado++ }.size(48.dp).background(colores.primary.copy(alpha = if (tab == 1) 0.14f else 0f), CircleShape),
+                        Modifier.tocable { tab = 1; busqueda.teclado++ }.size(51.dp).background(colores.primary.copy(alpha = if (tab == 1) 0.14f else 0f), CircleShape),
                         Alignment.Center,
                     ) { Dibujo(Icono.LUPA, if (tab == 1) colores.primary else colores.onSurface) }
                 }
