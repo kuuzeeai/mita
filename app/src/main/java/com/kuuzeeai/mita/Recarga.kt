@@ -14,18 +14,35 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.drawscope.rotate
-import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import kotlin.math.PI
+import kotlin.math.cos
 import kotlin.math.sin
 
-/** Deslizar para actualizar: huellas del gatito que aparecen al bajar y caminan mientras carga. */
+/** Deslizar para actualizar, líquido: una gota con orejas se estira, salta y se vuelve gotas que giran y se funden. */
 @Composable
 fun RecargaBox(refrescando: Boolean, alRefrescar: () -> Unit, modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit) {
     val estado = rememberPullToRefreshState()
     val visible by remember { derivedStateOf { estado.distanceFraction > 0.01f } }
+    // 0 = gota colgando, 1 = ya se soltó y está cargando (con rebote).
+    val suelta = animateFloatAsState(if (refrescando) 1f else 0f, spring(0.45f, 260f), label = "suelta")
+    // Al terminar, la lista cae con un rebote.
+    val rebote = remember { Animatable(0f) }
+    var cargo by remember { mutableStateOf(false) }
+    LaunchedEffect(refrescando) {
+        if (refrescando) cargo = true
+        else if (cargo) {
+            cargo = false
+            rebote.animateTo(1f, tween(160))
+            rebote.animateTo(0f, spring(0.35f, 300f))
+        }
+    }
     PullToRefreshBox(
         isRefreshing = refrescando, onRefresh = alRefrescar, modifier = modifier, state = estado,
         indicator = {
@@ -34,28 +51,69 @@ fun RecargaBox(refrescando: Boolean, alRefrescar: () -> Unit, modifier: Modifier
                 val fase by bucle.animateFloat(0f, 1f, infiniteRepeatable(tween(1800, easing = LinearEasing)), label = "fase")
                 val color = MaterialTheme.colorScheme.onBackground
                 val fondo = MaterialTheme.colorScheme.background
-                Canvas(Modifier.align(Alignment.TopCenter).statusBarsPadding().fillMaxWidth().height(60.dp)) {
-                    val p = estado.distanceFraction.coerceIn(0f, 1.3f)
-                    for (i in 0..4) {
-                        val a = if (refrescando) (1f - ((fase * 7f - i + 7f) % 7f) / 4f).coerceIn(0f, 1f)
-                        else (p * 5f - i).coerceIn(0f, 1f)
-                        if (a <= 0f) continue
-                        val lado = if (i % 2 == 0) -1f else 1f
-                        val c = Offset(size.width / 2 + (i - 2) * 30.dp.toPx(), 28.dp.toPx() + lado * 7.dp.toPx())
-                        val tinta = color.copy(alpha = a)
-                        rotate(90f + lado * 12f, c) {
-                            scale(1f + (1f - a) * 0.25f, c) {
-                                drawOval(tinta, c + Offset(-6.dp.toPx(), -1.dp.toPx()), Size(12.dp.toPx(), 10.dp.toPx()))
-                                listOf(-8f to -3f, -3f to -8f, 3f to -8f, 8f to -3f).forEach { (x, y) ->
-                                    drawCircle(tinta, 2.5f.dp.toPx(), c + Offset(x.dp.toPx(), y.dp.toPx()))
-                                }
-                            }
+                Canvas(Modifier.align(Alignment.TopCenter).statusBarsPadding().fillMaxWidth().height(96.dp)) {
+                    val p = estado.distanceFraction.coerceIn(0f, 1.4f)
+                    val q = p.coerceAtMost(1f)
+                    val s = suelta.value
+                    val x = size.width / 2
+                    val centro = Offset(x, 42.dp.toPx())
+                    fun DrawScope.cabeza(gota: Offset, r: Float) {
+                            // Orejas que van creciendo al estirar.
+                            val oreja = r * 0.85f * q
+                            for (l in listOf(-1f, 1f)) drawPath(Path().apply {
+                                moveTo(gota.x + l * r * 0.95f, gota.y - r * 0.25f)
+                                lineTo(gota.x + l * r * 0.8f, gota.y - r * 0.6f - oreja)
+                                lineTo(gota.x + l * r * 0.15f, gota.y - r * 0.95f)
+                                close()
+                            }, color)
+                        drawCircle(color, r, gota)
+                        for (l in listOf(-1f, 1f)) drawCircle(fondo, r * 0.17f, gota + Offset(l * r * 0.34f, r * 0.1f))
+                    }
+                    if (!refrescando && s < 0.05f) {
+                        // Estirando: gota pegada arriba y un cuello cada vez más fino.
+                        val arriba = Offset(x, 2.dp.toPx())
+                        val gota = Offset(x, (6f + 48f * q + 14f * (p - q)).dp.toPx())
+                        val ra = (12f - 7f * q).dp.toPx() * (q * 4f).coerceAtMost(1f)
+                        val r = (7f + 7f * q).dp.toPx() * (q * 3f).coerceAtMost(1f)
+                        val cintura = (9f - 7.5f * q).dp.toPx()
+                        val medio = (arriba.y + gota.y) / 2
+                        drawPath(Path().apply {
+                            moveTo(x - ra, arriba.y)
+                            quadraticTo(x - cintura, medio, x - r * 0.8f, gota.y)
+                            lineTo(x + r * 0.8f, gota.y)
+                            quadraticTo(x + cintura, medio, x + ra, arriba.y)
+                            close()
+                        }, color)
+                        drawCircle(color, ra, arriba)
+                        cabeza(gota, r)
+                    } else {
+                        // Se suelta: onda que se abre y el resto de la gota vuelve arriba.
+                        val onda = s.coerceIn(0f, 1f)
+                        drawCircle(color.copy(alpha = 0.25f * (1f - onda)), (14f + 34f * onda).dp.toPx(), centro, style = Stroke(1.5f.dp.toPx()))
+                        drawCircle(color, 5.dp.toPx() * (1f - onda), Offset(x, 2.dp.toPx()))
+                        // Tres gotas salen del centro, giran y vuelven a fundirse; el centro respira con sus orejas.
+                        val late = sin(fase * 4 * PI).toFloat()
+                        val nucleo = (9f + late).dp.toPx() * s
+                        for (i in 0..2) {
+                            val a = (fase + i / 3f) * 2 * PI.toFloat()
+                            val lejos = (0.5f + 0.5f * sin(fase * 4 * PI.toFloat() + i * 2.1f)) * s
+                            val d = (9f + 17f * lejos).dp.toPx()
+                            val g = centro + Offset(cos(a), sin(a)) * d
+                            val cuello = (1f - lejos * 1.25f).coerceAtLeast(0f)
+                            if (cuello > 0f) drawLine(color, centro, g, 9.dp.toPx() * cuello, StrokeCap.Round)
+                            drawCircle(color, (4.5f - lejos).dp.toPx() * s, g)
                         }
+                        cabeza(centro, nucleo)
                     }
                 }
             }
         },
     ) {
-        Box(Modifier.fillMaxSize().graphicsLayer { translationY = estado.distanceFraction.coerceIn(0f, 1.3f) * 52.dp.toPx() }, content = content)
+        Box(
+            Modifier.fillMaxSize().graphicsLayer {
+                translationY = (estado.distanceFraction.coerceIn(0f, 1.4f) * 80f + rebote.value * 16f).dp.toPx()
+            },
+            content = content,
+        )
     }
 }

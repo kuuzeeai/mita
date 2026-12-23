@@ -186,7 +186,7 @@ fun Inicio(lista: List<Anime>, almacen: Almacen, abrir: (Anime) -> Unit, estreno
             refrescando = true
             vencerEstrenos(ctx)
             vuelta++
-            delay(1500)
+            delay(1800)
             refrescando = false
         }
     }
