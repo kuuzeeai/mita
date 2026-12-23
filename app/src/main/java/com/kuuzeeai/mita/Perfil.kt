@@ -2,6 +2,7 @@
 
 package com.kuuzeeai.mita
 
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.GridItemSpan
@@ -163,13 +164,25 @@ private fun minutos(a: Anime): Int {
 }
 
 @Composable
-private fun Dato(valor: String, nombre: String, color: Color, tinta: Color, modifier: Modifier) {
+private fun Dato(valor: String, nombre: String, color: Color, tinta: Color, modifier: Modifier, turno: Int) {
+    val total = valor.takeWhile { it.isDigit() }.toIntOrNull() ?: 0
+    val cuenta = remember { Animatable(0f) }
+    val entra = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        kotlinx.coroutines.delay(turno * 80L)
+        entra.animateTo(1f, spring(0.55f, Spring.StiffnessLow))
+    }
+    LaunchedEffect(total) { cuenta.animateTo(total.toFloat(), tween(900, delayMillis = turno * 80, easing = FastOutSlowInEasing)) }
     Column(
-        modifier.clip(RoundedCornerShape(32.dp)).background(color)
+        modifier.graphicsLayer {
+            alpha = entra.value.coerceIn(0f, 1f)
+            scaleX = 0.7f + 0.3f * entra.value
+            scaleY = 0.7f + 0.3f * entra.value
+        }.clip(RoundedCornerShape(32.dp)).background(color)
             .drawBehind { drawCircle(tinta.copy(alpha = 0.08f), size.height * 0.6f, Offset(size.width, size.height)) }
             .padding(20.dp),
     ) {
-        Text(valor, color = tinta, style = MaterialTheme.typography.displaySmallEmphasized, maxLines = 1)
+        Text("${cuenta.value.toInt()}" + valor.drop(total.toString().length), color = tinta, style = MaterialTheme.typography.displaySmallEmphasized, maxLines = 1)
         Text(nombre, color = tinta, style = MaterialTheme.typography.bodyMedium)
     }
 }
@@ -221,14 +234,14 @@ fun Perfil(
                     alNombre = { editando = true },
                     alAjustes = alAjustes,
                 )
-                Dato("$horas h", "horas vistas", colores.primaryContainer, colores.onPrimaryContainer, lado.fillMaxWidth())
+                Dato("$horas h", "horas vistas", colores.primaryContainer, colores.onPrimaryContainer, lado.fillMaxWidth().tocable { }, 0)
                 Row(lado, Arrangement.spacedBy(10.dp)) {
-                    Dato(cuenta("Visto"), "animes vistos", colores.secondaryContainer, colores.onSecondaryContainer, Modifier.weight(1f).tocable { verVistos = true })
-                    Dato("$capitulos", "episodios", colores.secondaryContainer, colores.onSecondaryContainer, Modifier.weight(1f))
+                    Dato(cuenta("Visto"), "animes vistos", colores.secondaryContainer, colores.onSecondaryContainer, Modifier.weight(1f).tocable { verVistos = true }, 1)
+                    Dato("$capitulos", "episodios", colores.secondaryContainer, colores.onSecondaryContainer, Modifier.weight(1f).tocable { }, 2)
                 }
                 Row(lado, Arrangement.spacedBy(10.dp)) {
-                    Dato(cuenta("Viendo"), "viendo ahora", colores.primaryContainer, colores.onPrimaryContainer, Modifier.weight(1f))
-                    Dato(cuenta("Pendiente"), "por ver", colores.primaryContainer, colores.onPrimaryContainer, Modifier.weight(1f))
+                    Dato(cuenta("Viendo"), "viendo ahora", colores.primaryContainer, colores.onPrimaryContainer, Modifier.weight(1f).tocable { }, 3)
+                    Dato(cuenta("Pendiente"), "por ver", colores.primaryContainer, colores.onPrimaryContainer, Modifier.weight(1f).tocable { }, 4)
                 }
             }
         }

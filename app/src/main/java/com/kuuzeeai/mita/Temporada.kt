@@ -251,13 +251,11 @@ fun Temporada(titulo: String, salto: Int, lista: List<Anime>, abrir: (Int) -> Un
                 val nuevos = r.getOrThrow().filter { m -> m.getInt("id") !in ids && m.anteriores().none { it in ids } && m.titulos().none { normalizeForSearch(it) in mios } }
                 items(nuevos, key = { it.getInt("id") }) { m ->
                     val id = m.getInt("id")
-                    Column(Modifier.width(140.dp).tocable { abrir(id) }) {
+                    ConTitulo(m.titulos().firstOrNull().orEmpty(), Modifier.width(140.dp).tocable { abrir(id) }) {
                         AsyncImage(
                             m.getJSONObject("coverImage").getString("extraLarge"), m.titulos().firstOrNull(),
-                            Modifier.fillMaxWidth().aspectRatio(0.66f).clip(MaterialTheme.shapes.large), contentScale = ContentScale.Crop,
+                            Modifier.fillMaxSize(), contentScale = ContentScale.Crop,
                         )
-                        Text(m.titulos().firstOrNull().orEmpty(), maxLines = 2, minLines = 2, overflow = TextOverflow.Ellipsis,
-                            style = MaterialTheme.typography.labelLarge, color = colores.onBackground)
                     }
                 }
             }

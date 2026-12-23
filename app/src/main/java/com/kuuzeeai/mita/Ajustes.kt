@@ -37,15 +37,16 @@ object Opc {
     var rotar by mutableIntStateOf(2)
     var carrusel by mutableStateOf(true)
     var rotarPortada by mutableStateOf(true)
+    var titulo by mutableIntStateOf(0)
     var fondo by mutableIntStateOf(0)
     var colores by mutableStateOf(listOf<Int>())
     private fun p(c: Context) = c.getSharedPreferences("mita_ui", Context.MODE_PRIVATE)
     fun cargar(c: Context) = p(c).let {
         paleta = it.getInt("paleta", 0); nota = it.getBoolean("nota", true); columnas = it.getInt("columnas", 3)
-        rotar = it.getInt("rotar", 2); carrusel = it.getBoolean("carrusel", true); fondo = it.getInt("fondo", 0); rotarPortada = it.getBoolean("rotarPortada", true)
+        rotar = it.getInt("rotar", 2); carrusel = it.getBoolean("carrusel", true); fondo = it.getInt("fondo", 0); rotarPortada = it.getBoolean("rotarPortada", true); titulo = it.getInt("titulo", 0)
     }
     fun guardar(c: Context) = p(c).edit().putInt("paleta", paleta).putBoolean("nota", nota).putInt("columnas", columnas)
-        .putInt("rotar", rotar).putBoolean("carrusel", carrusel).putInt("fondo", fondo).putBoolean("rotarPortada", rotarPortada).apply()
+        .putInt("rotar", rotar).putBoolean("carrusel", carrusel).putInt("fondo", fondo).putBoolean("rotarPortada", rotarPortada).putInt("titulo", titulo).apply()
 }
 
 /** Entra desde abajo con retraso según su posición. */
@@ -155,7 +156,11 @@ fun Ajustes(modo: Int, alCambiarTema: (Int) -> Unit, alExportar: (Uri) -> Unit, 
                         }
                     }
                 }
-                Bloque(1, "Portadas") { Interruptor("Mostrar la nota", "La estrella con tu puntuación sobre cada portada.", Opc.nota) { cambiar { Opc.nota = it } } }
+                Bloque(1, "Portadas") {
+                    Interruptor("Mostrar la nota", "La estrella con tu puntuación sobre cada portada.", Opc.nota) { cambiar { Opc.nota = it } }
+                    Chips(listOf(0 to "Sin título", 1 to "Dentro", 2 to "Fuera"), Opc.titulo) { cambiar { Opc.titulo = it } }
+                    Nota("Dónde va el nombre del anime.")
+                }
                 Bloque(2, "Foto de atrás") {
                     Chips(listOf(0 to "Nunca", 2 to "2 s", 4 to "4 s", 6 to "6 s"), Opc.rotar) { cambiar { Opc.rotar = it } }
                     Nota("Cada cuánto cambia al abrir un anime.")

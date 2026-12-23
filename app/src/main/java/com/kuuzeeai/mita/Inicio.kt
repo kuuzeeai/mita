@@ -58,13 +58,34 @@ fun Foto(a: Anime, almacen: Almacen, modifier: Modifier, atras: Boolean = false,
     }
 }
 
-/** Tarjeta: solo la portada, con nota y favorito. */
+/** Tarjeta: la portada, con nota y favorito; el título según Ajustes. */
 @Composable
 fun Poster(a: Anime, almacen: Almacen, modifier: Modifier, abrir: (Anime) -> Unit) {
-    Box(modifier.tocable { abrir(a) }.aspectRatio(0.66f).clip(MaterialTheme.shapes.large)) {
+    ConTitulo(a.nombre, modifier.tocable { abrir(a) }) {
         Foto(a, almacen, Modifier.fillMaxSize())
         if (Opc.nota && a.puntos() > 0) Pill(Modifier.align(Alignment.TopEnd).padding(6.dp), "★ ${a.nota}")
         if (a.favorito) Box(Modifier.align(Alignment.TopStart).padding(8.dp)) { Dibujo(Icono.CORAZON, Color(0xFFFF5C7A), 16.dp, true) }
+    }
+}
+
+/** Opc.titulo: 0 sin título, 1 dentro de la portada, 2 debajo. */
+@Composable
+fun ConTitulo(nombre: String, modifier: Modifier, portada: @Composable BoxScope.() -> Unit) {
+    Column(modifier) {
+        Box(Modifier.fillMaxWidth().aspectRatio(0.66f).clip(MaterialTheme.shapes.large)) {
+            portada()
+            if (Opc.titulo == 1) Text(
+                nombre,
+                Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                    .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.85f))))
+                    .padding(8.dp, 20.dp, 8.dp, 8.dp),
+                maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelLarge, color = Color.White,
+            )
+        }
+        if (Opc.titulo == 2) Text(
+            nombre, maxLines = 2, minLines = 2, overflow = TextOverflow.Ellipsis,
+            style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onBackground,
+        )
     }
 }
 
@@ -149,7 +170,6 @@ fun Inicio(lista: List<Anime>, almacen: Almacen, abrir: (Anime) -> Unit, estreno
     val dia = (ahora + java.util.TimeZone.getDefault().getOffset(ahora)) / 86_400_000
     val destacados = lista.sortedBy { it.id }.shuffled(kotlin.random.Random(dia)).take(6)
     val secciones = listOf(
-        "Viendo ahora" to lista.filter { it.estado == "Viendo" },
         "Favoritos" to lista.filter { it.favorito },
         "Agregados hace poco" to lista.sortedByDescending { it.id }.take(15),
         "Mejor puntuados" to lista.filter { it.puntos() > 0 }.sortedByDescending { it.puntos() }.take(15),
@@ -158,6 +178,15 @@ fun Inicio(lista: List<Anime>, almacen: Almacen, abrir: (Anime) -> Unit, estreno
         .map { (g, _) -> g to lista.filter { g in it.listaGeneros() } }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 110.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
         item(key = "carrusel") { Carrusel(destacados, almacen, abrir) }
+        val viendo = lista.filter { it.estado == "Viendo" }
+        if (viendo.isNotEmpty()) item(key = "viendo") {
+            Column {
+                Text("Viendo ahora", Modifier.padding(start = 12.dp, bottom = 8.dp), style = MaterialTheme.typography.headlineSmallEmphasized, color = MaterialTheme.colorScheme.onBackground)
+                LazyRow(contentPadding = PaddingValues(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(viendo, key = { it.id }) { Poster(it, almacen, Modifier.width(140.dp), abrir) }
+                }
+            }
+        }
         item(key = "temporada0") { Temporada("Esta temporada", 0, lista, estreno) }
         item(key = "temporada1") { Temporada("Próxima temporada", 1, lista, estreno) }
         val visibles = secciones.filter { it.second.isNotEmpty() }
