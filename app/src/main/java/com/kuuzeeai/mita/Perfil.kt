@@ -220,6 +220,7 @@ fun Perfil(
     fun cuenta(e: String) = lista.count { it.estado == e }.toString()
 
     var verVistos by rememberSaveable { mutableStateOf(false) }
+    var cual by rememberSaveable { mutableStateOf("Visto") }
 
     Box(Modifier.fillMaxSize()) {
         Column(
@@ -234,14 +235,14 @@ fun Perfil(
                     alNombre = { editando = true },
                     alAjustes = alAjustes,
                 )
-                Dato("$horas h", "horas vistas", colores.primaryContainer, colores.onPrimaryContainer, lado.fillMaxWidth().tocable { }, 0)
+                Dato("$horas h", "horas vistas · ${"%.1f".format(horas / 24f)} días", colores.primaryContainer, colores.onPrimaryContainer, lado.fillMaxWidth().tocable { }, 0)
                 Row(lado, Arrangement.spacedBy(10.dp)) {
-                    Dato(cuenta("Visto"), "animes vistos", colores.secondaryContainer, colores.onSecondaryContainer, Modifier.weight(1f).tocable { verVistos = true }, 1)
+                    Dato(cuenta("Visto"), "animes vistos", colores.secondaryContainer, colores.onSecondaryContainer, Modifier.weight(1f).tocable { cual = "Visto"; verVistos = true }, 1)
                     Dato("$capitulos", "episodios", colores.secondaryContainer, colores.onSecondaryContainer, Modifier.weight(1f).tocable { }, 2)
                 }
                 Row(lado, Arrangement.spacedBy(10.dp)) {
-                    Dato(cuenta("Viendo"), "viendo ahora", colores.primaryContainer, colores.onPrimaryContainer, Modifier.weight(1f).tocable { }, 3)
-                    Dato(cuenta("Pendiente"), "por ver", colores.primaryContainer, colores.onPrimaryContainer, Modifier.weight(1f).tocable { }, 4)
+                    Dato(cuenta("Viendo"), "viendo ahora", colores.primaryContainer, colores.onPrimaryContainer, Modifier.weight(1f).tocable { cual = "Viendo"; verVistos = true }, 3)
+                    Dato(cuenta("Pendiente"), "por ver", colores.primaryContainer, colores.onPrimaryContainer, Modifier.weight(1f).tocable { cual = "Pendiente"; verVistos = true }, 4)
                 }
             }
         }
@@ -252,7 +253,7 @@ fun Perfil(
         androidx.compose.animation.AnimatedVisibility(verVistos, enter = burbujaEntra(), exit = burbujaSale()) {
             BackHandler(atrasLibre) { verVistos = false }
             Box(Modifier.fillMaxSize().fondoVivo().pointerInput(Unit) { detectTapGestures { } }) {
-                Vistos(lista, almacen, abrir) { verVistos = false }
+                Vistos(lista, cual, almacen, abrir) { verVistos = false }
             }
         }
     }
@@ -274,10 +275,10 @@ fun Perfil(
     }
 }
 
-/** Todo lo marcado como Visto. */
+/** Todo lo marcado con un estado. */
 @Composable
-private fun Vistos(lista: List<Anime>, almacen: Almacen, abrir: (Anime) -> Unit, volver: () -> Unit) {
-    val vistos = lista.filter { it.estado == "Visto" }.sortedByDescending { it.id }
+private fun Vistos(lista: List<Anime>, estado: String, almacen: Almacen, abrir: (Anime) -> Unit, volver: () -> Unit) {
+    val vistos = lista.filter { it.estado == estado }.sortedByDescending { it.id }
     val colores = MaterialTheme.colorScheme
     LazyVerticalGrid(
         GridCells.Fixed(Opc.columnas), Modifier.fillMaxSize().statusBarsPadding(), contentPadding = PaddingValues(12.dp, 8.dp, 12.dp, 110.dp),

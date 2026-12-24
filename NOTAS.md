@@ -6,6 +6,6 @@ App local para guardar animes (galería, buscador, perfil, calendario). Kotlin +
 ## Código
 MainActivity, Inicio, Buscar, Detalle, Formulario, Perfil, Ajustes, Datos, Temporada (AniList), Imdb, Calendario, TrailerActivity, Carga, Recarga.
 ## Pendiente
-- Probar en el celular: casi nada se ha probado.
+- Probar en el celular: casi nada se ha probado (ni días ni burbujas viendo/por ver en Perfil).
 - Recuperar fotos faltantes de la copia que salió cortada.
 - Series guardadas por separado no se unen solas; horas exactas por minutos reales.
