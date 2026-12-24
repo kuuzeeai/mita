@@ -190,7 +190,7 @@ private fun Dato(valor: String, nombre: String, color: Color, tinta: Color, modi
 @Composable
 fun Perfil(
     lista: List<Anime>, almacen: Almacen, alAgregar: () -> Unit, alAjustes: () -> Unit,
-    abrir: (Anime) -> Unit, atrasLibre: Boolean,
+    abrir: (Anime) -> Unit, atrasLibre: Boolean, alSublista: (Boolean) -> Unit,
 ) {
     val ctx = LocalContext.current
     val colores = MaterialTheme.colorScheme
@@ -221,6 +221,11 @@ fun Perfil(
 
     var verVistos by rememberSaveable { mutableStateOf(false) }
     var cual by rememberSaveable { mutableStateOf("Visto") }
+    // Con una lista abierta se oculta la barra de navegación
+    androidx.compose.runtime.DisposableEffect(verVistos) {
+        alSublista(verVistos)
+        onDispose { alSublista(false) }
+    }
 
     Box(Modifier.fillMaxSize()) {
         Column(
@@ -237,12 +242,12 @@ fun Perfil(
                 )
                 Dato("$horas h", "horas vistas · ${"%.1f".format(horas / 24f)} días", colores.primaryContainer, colores.onPrimaryContainer, lado.fillMaxWidth().tocable { }, 0)
                 Row(lado, Arrangement.spacedBy(10.dp)) {
-                    Dato(cuenta("Visto"), "animes vistos", colores.secondaryContainer, colores.onSecondaryContainer, Modifier.weight(1f).tocable { cual = "Visto"; verVistos = true }, 1)
+                    Dato(cuenta("Visto"), "vistos", colores.secondaryContainer, colores.onSecondaryContainer, Modifier.weight(1f).tocable { cual = "Visto"; verVistos = true }, 1)
                     Dato("$capitulos", "episodios", colores.secondaryContainer, colores.onSecondaryContainer, Modifier.weight(1f).tocable { }, 2)
                 }
                 Row(lado, Arrangement.spacedBy(10.dp)) {
-                    Dato(cuenta("Viendo"), "viendo ahora", colores.primaryContainer, colores.onPrimaryContainer, Modifier.weight(1f).tocable { cual = "Viendo"; verVistos = true }, 3)
-                    Dato(cuenta("Pendiente"), "por ver", colores.primaryContainer, colores.onPrimaryContainer, Modifier.weight(1f).tocable { cual = "Pendiente"; verVistos = true }, 4)
+                    Dato(cuenta("Viendo"), "viendo", colores.primaryContainer, colores.onPrimaryContainer, Modifier.weight(1f).tocable { cual = "Viendo"; verVistos = true }, 3)
+                    Dato(cuenta("Pendiente"), "pendientes", colores.primaryContainer, colores.onPrimaryContainer, Modifier.weight(1f).tocable { cual = "Pendiente"; verVistos = true }, 4)
                 }
             }
         }

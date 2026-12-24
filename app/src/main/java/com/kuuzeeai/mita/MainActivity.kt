@@ -85,6 +85,7 @@ fun App(almacen: Almacen) {
         }
         val colores = MaterialTheme.colorScheme
         val backdrop = rememberLayerBackdrop()
+        var enSublista by remember { mutableStateOf(false) }
         Box(Modifier.fillMaxSize().fondoVivo()) {
             Box(Modifier.fillMaxSize().layerBackdrop(backdrop).fondoVivo()) {
                 AnimatedContent(
@@ -101,36 +102,38 @@ fun App(almacen: Almacen) {
                         0 -> Inicio(lista, almacen, abrir, { estreno = it }) { tab = 3 }
                         1 -> Buscar(lista, almacen, busqueda, abrir) { estreno = it }
                         2 -> Viendo(lista, almacen, abrir)
-                        else -> Perfil(lista, almacen, alAgregar = { nuevo() }, alAjustes = { ajustes = true }, abrir = abrir, atrasLibre = detalle == null && editando == null)
+                        else -> Perfil(lista, almacen, alAgregar = { nuevo() }, alAjustes = { ajustes = true }, abrir = abrir, atrasLibre = detalle == null && editando == null, alSublista = { enSublista = it })
                     }
                 }
             }
-            Row(
-                Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 12.dp),
-                Arrangement.spacedBy(8.dp), Alignment.CenterVertically,
-            ) {
-                Glass(backdrop, padding = PaddingValues(5.dp)) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(0.dp)) {
-                        listOf(Triple(0, "Inicio", Icono.CASA), Triple(2, "Viendo", Icono.MARCADOR), Triple(3, "Perfil", Icono.PERSONA))
-                            .forEach { (i, nombre, icono) ->
-                                val activo = tab == i
-                                Row(
-                                    Modifier.clip(CircleShape).background(colores.primary.copy(alpha = if (activo) 0.14f else 0f))
-                                        .tocable { tab = i }.animateContentSize(spring(dampingRatio = 0.7f, stiffness = 420f))
-                                        .height(41.dp).padding(horizontal = 12.dp),
-                                    Arrangement.spacedBy(8.dp), Alignment.CenterVertically,
-                                ) {
-                                    Dibujo(icono, if (activo) colores.primary else colores.onSurface)
-                                    if (activo) Text(nombre, color = colores.primary, style = MaterialTheme.typography.labelLarge, maxLines = 1)
+            AnimatedVisibility(!enSublista, Modifier.align(Alignment.BottomCenter), enter = fadeIn(), exit = fadeOut()) {
+                Row(
+                    Modifier.navigationBarsPadding().padding(bottom = 12.dp),
+                    Arrangement.spacedBy(8.dp), Alignment.CenterVertically,
+                ) {
+                    Glass(backdrop, padding = PaddingValues(5.dp)) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(0.dp)) {
+                            listOf(Triple(0, "Inicio", Icono.CASA), Triple(2, "Viendo", Icono.MARCADOR), Triple(3, "Perfil", Icono.PERSONA))
+                                .forEach { (i, nombre, icono) ->
+                                    val activo = tab == i
+                                    Row(
+                                        Modifier.clip(CircleShape).background(colores.primary.copy(alpha = if (activo) 0.14f else 0f))
+                                            .tocable { tab = i }.animateContentSize(spring(dampingRatio = 0.7f, stiffness = 420f))
+                                            .height(41.dp).padding(horizontal = 12.dp),
+                                        Arrangement.spacedBy(8.dp), Alignment.CenterVertically,
+                                    ) {
+                                        Dibujo(icono, if (activo) colores.primary else colores.onSurface)
+                                        if (activo) Text(nombre, color = colores.primary, style = MaterialTheme.typography.labelLarge, maxLines = 1)
+                                    }
                                 }
-                            }
+                        }
                     }
-                }
-                Glass(backdrop) {
-                    Box(
-                        Modifier.tocable { tab = 1; busqueda.teclado++ }.size(51.dp).background(colores.primary.copy(alpha = if (tab == 1) 0.14f else 0f), CircleShape),
-                        Alignment.Center,
-                    ) { Dibujo(Icono.LUPA, if (tab == 1) colores.primary else colores.onSurface) }
+                    Glass(backdrop) {
+                        Box(
+                            Modifier.tocable { tab = 1; busqueda.teclado++ }.size(51.dp).background(colores.primary.copy(alpha = if (tab == 1) 0.14f else 0f), CircleShape),
+                            Alignment.Center,
+                        ) { Dibujo(Icono.LUPA, if (tab == 1) colores.primary else colores.onSurface) }
+                    }
                 }
             }
 
