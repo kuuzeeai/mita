@@ -1,49 +1,11 @@
-# Mita
-App Android para guardar animes vistos (galería, formulario con portada, buscador, filtros). Todo local.
-- Kotlin + Compose M3 Expressive, diseño tipo Jikai (cristal con kyant0/backdrop): MainActivity (barra y navegación), Inicio (carrusel, secciones, Mi lista), Buscar (+Search.kt, buscador de animekuze), Detalle, Formulario, Perfil (stats, tema, copia zip), Tema, Datos (JSON y portadas en filesDir).
-- APK: Actions publica un Release en cada push. Firma fija en secrets (KEYSTORE_B64, KEYSTORE_PASSWORD).
-- 22 dic: falló el build por 429 de Maven Central. Reescrita en Kotlin, sin probar.
-- 22 dic: rediseño completo (sin título, + pequeño, animaciones, favoritos, progreso, respaldo). Sin compilar ni probar.
-- 22 dic: + solo en Perfil, carnet como Jikai, pestaña Viendo (Viendo+Pendiente), detalle solo info (sin progreso). Sin probar.
-- 22 dic: "Pegar de Jikai" (ficha JSON del portapapeles, imágenes descargadas y guardadas), foto de atrás, galería y personajes en detalle. Permiso INTERNET solo para eso. Sin probar.
-- 22 dic: foto de atrás permite elegir de la galería traída de Jikai o del celular. Sin probar.
-- 22 dic: personajes/reparto redondos como Jikai; galería TMDB original a 1920 px (animes ya guardados: volver a pegar). Sin probar.
-- 22 dic: foto de atrás más nítida (1920 px, JPEG 93, menos velo). Volver a elegirla en animes ya guardados. Sin probar.
-- 22 dic: portadas traídas de Jikai (elegir una o del celular). Sin probar.
-- 22 dic: perfil sin título, carnet tipo Nexos (tocar foto/nombre, engranaje→Ajustes: tema y copia), bola + flotante, horas vistas; la copia incluye nombre, foto, tema y fecha. Sin probar.
-- 22 dic: tarjetas sin título/año; foto de atrás se encuadra arrastrando (extra.pos) y en detalle rota con la galería cada 2 s; arreglado el corte al deslizar. Sin probar. Pendiente: horas exactas (Jikai copie minutos reales).
-- 22 dic: detalle muestra la foto de atrás entera (16:9, Fit); el encuadre arrastrando solo afecta el carrusel de Inicio. Sin probar.
-- 22 dic: revertido "foto entera": detalle vuelve a llenar el alto (recorta), encuadre arrastrando vale para detalle e Inicio. Sin probar.
-- 22 dic: Ajustes estilo Gallery (Ajustes.kt): copia, apariencia (tema, color), portadas/fondos (columnas, nota, rotación, carrusel), reportar error. Sin probar.
-- 22 dic: temas (4) y 8 paletas de Gallery (Temas.kt), fondo vivo con colores de portadas, miniaturas en ajustes; Información sin repetidos y Emisión corta. Sin compilar ni probar.
-- 22 dic: sinopsis con ver más (5 líneas), horas/episodios cuentan Visto+Viendo, filtros estilo Ajustes, teclado al tocar la lupa. Sin probar.
-- 22 dic: películas cuentan 1 (filtro Series/Películas); Inicio con Esta/Próxima temporada (Temporada.kt, AniList, Guardar = Pendiente, sin sinopsis). Sin probar.
-- 22 dic: Guardar trae sinopsis en español de TMDB (secret TMDB_KEY; la clave va dentro del APK). Sin probar.
-- 22 dic: estrenos abren ficha completa (Estreno en Temporada.kt, mismo formato que "Copiar para Mita"); Guardar arriba → formulario de agregar. Sin probar.
-- 22 dic: el buscador también busca en AniList (desde 3 letras), abre la ficha y Guardar propone Visto. Sin probar.
-- 22 dic: botón Actualizar en detalle (suma temporadas vía secuelas de AniList, refresca galería/portadas/reparto; no toca nota, estado ni fotos elegidas). Sin probar.
-- 22 dic: Actualizar pasó al formulario de edición; EnVivo pone al día series en emisión al abrir (cada 3 h), cuenta solo lo emitido y muestra próximo episodio. Sin probar.
-- 22 dic: series agrupadas como en Jikai (abrir/guardar trae todas las temporadas; búsqueda y estrenos no repiten). Las ya guardadas por separado no se unen solas. Sin probar.
-- 22 dic: "Ver más" alineado; tocar "animes vistos" en Perfil abre su lista. Sin probar.
-- 22 dic: selector de portada/fondo con etiqueta de origen y ancho (extra.fuentes). Sin probar.
-- 22 dic: importar copia daba 'Archivo no válido' (causa sin saber); ahora el aviso muestra el error real. Sin probar.
-- 22 dic: copia cortada (exportar sin indicador de progreso); reparada con ~/claude-work/reparar.py. Pendiente: avisar 'Guardando…' y recuperar fotos faltantes.
-- 22 dic: exportar muestra avance (diálogo), sin comprimir, relee el zip y avisa fotos faltantes. Sin probar.
-- 22 dic: icono del gatito (drawable-nodpi/gato.png, adaptativo); lista de vistos sin título; animación burbuja desde abajo (Burbuja.kt) en vistos, detalle, estreno, ajustes y formulario. Sin probar.
-- 22 dic: burbuja más lenta. Sin probar.
-- 23 dic: barra más pequeña, búsqueda con sección IMDb (Imdb.kt, API no oficial), sin "Relacionados" en guardados, carrusel cada 2 s con 5 animes distintos por día. Sin probar.
-- 23 dic: barra más corta, buscador 44 dp, Dónde ver + tráiler (Ver.kt), carrusel 6 en bucle y sin quedarse a medias, portada de ficha que cambia (Ajustes). Sin probar.
-- 23 dic: barra un poco mayor, chips chicos en Dónde ver, tráiler dentro de la app (Reproductor.kt, YouTube IFrame + barra tipo Gallery). Sin probar.
-- 23 dic: tráiler se oía sin verse (WebView sin alto); ahora en TrailerActivity en horizontal. Sin probar.
-- 23 dic: tráiler con los controles de YouTube, sin barra propia, arranca solo. Sin probar.
-- 23 dic: burbujas de Perfil animadas, título de portadas (sin/dentro/fuera) en Ajustes, temporadas sin nombre por defecto, Viendo ahora primero. Sin probar.
-- 23 dic: Calendario semanal en Inicio (Calendario.kt), solo nombre del día, AniList 7 días. Sin probar.
-- 23 dic: calendario de primera sección y portadas de 140 dp. Sin probar.
-- 23 dic: títulos de sección más pequeños. Sin probar.
-- 23 dic: la app ahora se llama 思い出 (nombre visible; carpeta, paquete y repo siguen como mita). Sin probar.
-- 23 dic: pantalla de entrada (gatito + 思い出) y cargas nuevas: CargaGato en la ficha, portadas fantasma en Inicio (Carga.kt). Sin probar.
-- 23 dic: entrada de 1,5 s con más movimiento; carga sin anillo, gatito saltando. Sin probar.
-- 23 dic: quitado el botón "Pegar de Jikai" (el proyecto Jikai ya no existe). Sin probar.
-- 23 dic: deslizar para actualizar propio en Recarga.kt (huellas del gato, en Inicio). Sin probar.
-- 23 dic: recarga rehecha estilo líquido (gota que se estira, se suelta y gira; rebote al final). Sin probar.
-- 23 dic: recarga solo con la mascota (sin aro, gotas ni onda). Sin probar.
+# Mita (en pantalla: 思い出)
+App local para guardar animes (galería, buscador, perfil, calendario). Kotlin + Compose M3 Expressive, cristal kyant0/backdrop.
+## No romper
+- Release en cada push; firma fija en secrets KEYSTORE_B64, KEYSTORE_PASSWORD. TMDB_KEY va dentro del APK.
+- Datos y portadas en filesDir; copia en zip (exportar sin comprimir y verificado).
+## Código
+MainActivity, Inicio, Buscar, Detalle, Formulario, Perfil, Ajustes, Datos, Temporada (AniList), Imdb, Calendario, TrailerActivity, Carga, Recarga.
+## Pendiente
+- Probar en el celular: casi nada se ha probado.
+- Recuperar fotos faltantes de la copia que salió cortada.
+- Series guardadas por separado no se unen solas; horas exactas por minutos reales.
