@@ -238,17 +238,15 @@ private fun pedir(ctx: Context, salto: Int): List<JSONObject> {
 
 private fun JSONObject.titulos() = getJSONObject("title").let { t -> listOf("english", "romaji").map { t.texto(it) }.filter { it.isNotEmpty() } }
 
-/** Estrenos que aún no están en la colección. */
+/** Todos los estrenos de la temporada; los que ya tienes abren tu ficha. */
 @Composable
-fun Temporada(titulo: String, salto: Int, lista: List<Anime>, abrir: (Int) -> Unit) {
+fun Temporada(titulo: String, salto: Int, lista: List<Anime>, abrirMio: (Anime) -> Unit, abrir: (Int) -> Unit) {
     val ctx = LocalContext.current
     var intento by remember { mutableIntStateOf(0) }
     val datos by produceState<Result<List<JSONObject>>?>(null, intento) {
         value = null
         value = withContext(Dispatchers.IO) { runCatching { pedir(ctx, salto) } }
     }
-    val mios = remember(lista) { lista.map { normalizeForSearch(it.nombre) }.toSet() }
-    val ids = remember(lista) { lista.flatMap { it.idsAniList() }.toSet() }
     val colores = MaterialTheme.colorScheme
     Column {
         Text(titulo, Modifier.padding(start = 12.dp, bottom = 8.dp), style = MaterialTheme.typography.titleLargeEmphasized, color = colores.onBackground)
@@ -257,10 +255,15 @@ fun Temporada(titulo: String, salto: Int, lista: List<Anime>, abrir: (Int) -> Un
             r == null -> Fantasmas()
             r.isFailure -> TextButton({ intento++ }, Modifier.padding(start = 4.dp)) { Text("No se pudo cargar. Reintentar") }
             else -> LazyRow(contentPadding = PaddingValues(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                val nuevos = r.getOrThrow().filter { m -> m.getInt("id") !in ids && m.anteriores().none { it in ids } && m.titulos().none { normalizeForSearch(it) in mios } }
-                items(nuevos, key = { it.getInt("id") }) { m ->
+                items(r.getOrThrow().distinctBy { it.getInt("id") }, key = { it.getInt("id") }) { m ->
                     val id = m.getInt("id")
-                    ConTitulo(m.titulos().firstOrNull().orEmpty(), Modifier.width(140.dp).tocable { abrir(id) }) {
+                    val alTocar = {
+                        val suyos = m.anteriores() + id
+                        val nombres = m.titulos().map { normalizeForSearch(it) }
+                        val mio = lista.firstOrNull { a -> a.idsAniList().any { it in suyos } || normalizeForSearch(a.nombre) in nombres }
+                        if (mio != null) abrirMio(mio) else abrir(id)
+                    }
+                    ConTitulo(m.titulos().firstOrNull().orEmpty(), Modifier.width(140.dp).tocable { alTocar() }) {
                         AsyncImage(
                             m.getJSONObject("coverImage").getString("extraLarge"), m.titulos().firstOrNull(),
                             Modifier.fillMaxSize(), contentScale = ContentScale.Crop,

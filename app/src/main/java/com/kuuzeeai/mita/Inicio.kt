@@ -203,8 +203,8 @@ fun Inicio(lista: List<Anime>, almacen: Almacen, abrir: (Anime) -> Unit, estreno
                 }
             }
         }
-        item(key = "temporada0") { key(vuelta) { Temporada("Esta temporada", 0, lista, estreno) } }
-        item(key = "temporada1") { key(vuelta) { Temporada("Próxima temporada", 1, lista, estreno) } }
+        item(key = "temporada0") { key(vuelta) { Temporada("Esta temporada", 0, lista, abrir, estreno) } }
+        item(key = "temporada1") { key(vuelta) { Temporada("Próxima temporada", 1, lista, abrir, estreno) } }
         val visibles = secciones.filter { it.second.isNotEmpty() }
         items(visibles.size, key = { visibles[it].first }) { i ->
             val (nombre, animes) = visibles[i]
