@@ -209,20 +209,29 @@ private fun pedir(ctx: Context, salto: Int): List<JSONObject> {
     val n = hoy.get(Calendar.MONTH) / 3 + salto
     val temporada = listOf("WINTER", "SPRING", "SUMMER", "FALL")[n % 4]
     val anio = hoy.get(Calendar.YEAR) + n / 4
-    val cache = File(ctx.cacheDir, "temporada_${temporada}_$anio.json")
+    val cache = File(ctx.cacheDir, "temporada_todo_${temporada}_$anio.json")
     fun leer(t: String) = JSONObject(t).getJSONObject("data").getJSONObject("Page").getJSONArray("media")
         .let { a -> List(a.length()) { a.getJSONObject(it) } }
     if (cache.exists() && System.currentTimeMillis() - cache.lastModified() < 6 * 3_600_000) runCatching { return leer(cache.readText()) }
     return runCatching {
-        val consulta = "query{Page(perPage:40){media(season:$temporada,seasonYear:$anio,type:ANIME,sort:POPULARITY_DESC,isAdult:false){" +
-            "id format title{romaji english} coverImage{extraLarge} relations{edges{relationType node{id format}}}}}}"
-        val con = URL("https://graphql.anilist.co").openConnection() as HttpURLConnection
-        con.connectTimeout = 10_000
-        con.readTimeout = 15_000
-        con.doOutput = true
-        con.setRequestProperty("Content-Type", "application/json")
-        con.outputStream.use { it.write(JSONObject().put("query", consulta).toString().toByteArray()) }
-        val texto = con.inputStream.use { String(it.readBytes()) }
+        val todos = JSONArray()
+        var pagina = 1
+        do {
+            val consulta = "query{Page(page:$pagina,perPage:50){pageInfo{hasNextPage} " +
+                "media(season:$temporada,seasonYear:$anio,type:ANIME,sort:POPULARITY_DESC,isAdult:false){" +
+                "id format title{romaji english} coverImage{extraLarge} relations{edges{relationType node{id format}}}}}}"
+            val con = URL("https://graphql.anilist.co").openConnection() as HttpURLConnection
+            con.connectTimeout = 10_000
+            con.readTimeout = 15_000
+            con.doOutput = true
+            con.setRequestProperty("Content-Type", "application/json")
+            con.outputStream.use { it.write(JSONObject().put("query", consulta).toString().toByteArray()) }
+            val page = JSONObject(con.inputStream.use { String(it.readBytes()) }).getJSONObject("data").getJSONObject("Page")
+            val media = page.getJSONArray("media")
+            for (i in 0 until media.length()) todos.put(media.getJSONObject(i))
+            val hayMas = page.getJSONObject("pageInfo").getBoolean("hasNextPage")
+        } while (hayMas && pagina++ < 10)
+        val texto = JSONObject().put("data", JSONObject().put("Page", JSONObject().put("media", todos))).toString()
         leer(texto).also { cache.writeText(texto) }
     }.getOrElse { if (cache.exists()) leer(cache.readText()) else throw it }
 }
