@@ -397,7 +397,7 @@ private fun actualizar(a: Anime, almacen: Almacen): Anime {
     return a.copy(
         episodios = contado.episodios, temporadas = contado.temporadas,
         sinopsis = a.sinopsis.ifBlank { nueva.sinopsis }, fondo = fondo,
-        extra = extra.put("datos", conteo.getJSONArray("datos")).put("proximo", conteo.opt("proximo")).toString(),
+        extra = extra.put("datos", conteo.getJSONArray("datos")).put("proximo", conteo.opt("proximo")).put("auto", conteo.opt("auto")).toString(),
     )
 }
 
@@ -438,9 +438,16 @@ private fun contar(a: Anime, temporadas: List<JSONObject>): Anime {
     val numero = temporadas.count { m -> m.titulos().none { Regex("(?i)part [2-9]|cour [2-9]").containsMatchIn(it) } }
     val enEmision = temporadas.any { it.texto("status") == "RELEASING" }
     // En emisión manda lo ya emitido; si no, nunca se baja la cuenta que estaba puesta
-    val episodios = (if (enEmision) total else maxOf(total, a.episodios.toIntOrNull() ?: 0)).let { if (it == 0) "" else it.toString() }
-    val cuantas = maxOf(numero, a.temporadas.toIntOrNull() ?: 0).let { if (it == 0) "" else it.toString() }
+    // Si la cantidad no es la que puso la app la última vez, se editó a mano y se respeta (vaciarla vuelve a lo automático)
     val datos = extra.optJSONArray("datos") ?: JSONArray()
+    val anterior = extra.optString("auto").ifEmpty {
+        (0 until datos.length()).map { datos.getJSONArray(it) }.firstOrNull { it.getString(0) == "Episodios" }?.getString(1).orEmpty()
+    }
+    val aMano = a.episodios.isNotBlank() && anterior.isNotEmpty() && a.episodios != anterior
+    val calculado = (if (enEmision) total else maxOf(total, a.episodios.toIntOrNull() ?: 0)).let { if (it == 0) "" else it.toString() }
+    val episodios = if (aMano) a.episodios else calculado
+    extra.put("auto", if (aMano) anterior else calculado)
+    val cuantas = maxOf(numero, a.temporadas.toIntOrNull() ?: 0).let { if (it == 0) "" else it.toString() }
     for (i in 0 until datos.length()) datos.getJSONArray(i).let { par ->
         if (par.getString(0) == "Episodios") par.put(1, episodios)
         if (par.getString(0) == "Temporadas") par.put(1, cuantas)
