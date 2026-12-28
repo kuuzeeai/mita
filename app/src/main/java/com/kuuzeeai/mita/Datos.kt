@@ -111,15 +111,17 @@ class Almacen(private val ctx: Context) {
 
     fun desde() = prefs.getLong("desde", ctx.packageManager.getPackageInfo(ctx.packageName, 0).firstInstallTime)
 
+    fun ajustes(): JSONObject = JSONObject().put("nombre", prefs.getString("nombre", null)).put("avatar", prefs.getString("avatar", null))
+        .put("tema", prefs.getInt("tema", 0))
+        .put("paleta", prefs.getInt("paleta", 0)).put("columnas", prefs.getInt("columnas", 3)).put("rotar", prefs.getInt("rotar", 2)).put("fondo", prefs.getInt("fondo", 0))
+        .put("nota", prefs.getBoolean("nota", true)).put("carrusel", prefs.getBoolean("carrusel", true)).put("desde", desde())
+
     /** Devuelve cuántas fotos de la lista no estaban en el celular. */
     fun exportar(uri: Uri, lista: List<Anime>, avance: (Int, Int) -> Unit): Int {
         // La lista y la configuración van siempre, aunque aún no se hayan guardado
         guardar(lista)
         val avatar = prefs.getString("avatar", null)
-        val ajustes = JSONObject().put("nombre", prefs.getString("nombre", null)).put("avatar", avatar)
-            .put("tema", prefs.getInt("tema", 0))
-            .put("paleta", prefs.getInt("paleta", 0)).put("columnas", prefs.getInt("columnas", 3)).put("rotar", prefs.getInt("rotar", 2)).put("fondo", prefs.getInt("fondo", 0))
-            .put("nota", prefs.getBoolean("nota", true)).put("carrusel", prefs.getBoolean("carrusel", true)).put("desde", desde())
+        val ajustes = ajustes()
         val pedidos = (listOf("animes.json") + lista.flatMap { it.archivos() } + listOfNotNull(avatar)).distinct()
         val locales = pedidos.filter { !it.startsWith("https://") }
         val hay = locales.filter { foto(it).isFile }
@@ -159,7 +161,11 @@ class Almacen(private val ctx: Context) {
                 else if (patronCopia.matches(e.name)) foto(e.name).outputStream().use { zip.copyTo(it) }
             }
         }
-        val nuevos = interpretar(json ?: error("Copia no válida"))
+        return unir(json ?: error("Copia no válida"), ajustes, actual)
+    }
+
+    fun unir(json: String, ajustes: String?, actual: List<Anime>): List<Anime> {
+        val nuevos = interpretar(json)
         val todos = (actual.associateBy { it.id } + nuevos.associateBy { it.id }).values.toList()
         guardar(todos)
         ajustes?.let {

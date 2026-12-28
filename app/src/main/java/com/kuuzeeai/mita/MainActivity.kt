@@ -18,6 +18,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -36,7 +37,13 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         val almacen = Almacen(applicationContext)
+        Nube.cargar(applicationContext)
         setContent { App(almacen) }
+    }
+
+    override fun onStop() {
+        super.onStop()
+        Nube.subir(applicationContext)
     }
 }
 
@@ -73,6 +80,14 @@ fun App(almacen: Almacen) {
     var copiando by remember { mutableStateOf<String?>(null) }
     EnVivo({ lista }) { cambiar(it) }
 
+    // Sube unos segundos después del último cambio (y al abrir, por si quedó algo pendiente)
+    LaunchedEffect(lista, Nube.conectada) {
+        kotlinx.coroutines.delay(4000)
+        Nube.subir(ctx)
+    }
+    val entrar = rememberEntrar()
+    var ofrecer by rememberSaveable { mutableStateOf(!Nube.conectada && lista.isEmpty()) }
+
     Tema(oscuro, Opc.paleta, modo == 1 || (modo == 2 && oscuro)) {
         ColoresFondo(lista, almacen)
         copiando?.let {
@@ -81,6 +96,23 @@ fun App(almacen: Almacen) {
                 confirmButton = {},
                 title = { Text("Guardando copia") },
                 text = { Text("$it\nNo cierres la app ni borres sus datos.") },
+            )
+        }
+        Nube.aviso?.let {
+            androidx.compose.material3.AlertDialog(
+                onDismissRequest = {},
+                confirmButton = {},
+                title = { Text("Recuperando copia") },
+                text = { Text("$it\nNo cierres la app.") },
+            )
+        }
+        if (ofrecer) {
+            androidx.compose.material3.AlertDialog(
+                onDismissRequest = { ofrecer = false },
+                confirmButton = { androidx.compose.material3.TextButton({ ofrecer = false; entrar() }) { Text("Iniciar sesión") } },
+                dismissButton = { androidx.compose.material3.TextButton({ ofrecer = false }) { Text("Ahora no") } },
+                title = { Text("Copia automática") },
+                text = { Text("Inicia sesión con Google para guardar tus animes y recuperarlos si reinstalas.") },
             )
         }
         val colores = MaterialTheme.colorScheme

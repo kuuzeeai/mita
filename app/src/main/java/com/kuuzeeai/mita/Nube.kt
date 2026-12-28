@@ -1,0 +1,177 @@
+package com.kuuzeeai.mita
+
+import android.app.Activity
+import android.content.Context
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.IntentSenderRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.*
+import androidx.compose.ui.platform.LocalContext
+import com.google.android.gms.auth.api.identity.AuthorizationRequest
+import com.google.android.gms.auth.api.identity.Identity
+import com.google.android.gms.common.api.Scope
+import com.google.android.gms.tasks.Tasks
+import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
+import java.security.MessageDigest
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import org.json.JSONObject
+
+/** Copia automática en la carpeta privada de la app en Google Drive. */
+object Nube {
+    private const val API = "https://www.googleapis.com/drive/v3/files"
+    private const val SUBIDA = "https://www.googleapis.com/upload/drive/v3/files"
+    private const val DATOS = "datos.json"
+    private val alcance = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val turno = Mutex()
+
+    /** Texto del diálogo mientras se recupera la copia. */
+    var aviso by mutableStateOf<String?>(null)
+    var conectada by mutableStateOf(false)
+
+    val pedido: AuthorizationRequest = AuthorizationRequest.builder()
+        .setRequestedScopes(listOf(Scope("https://www.googleapis.com/auth/drive.appdata"))).build()
+
+    // Fuera de la copia de Android: tras reinstalar siempre se recupera antes de subir
+    private fun marca(ctx: Context) = File(ctx.noBackupFilesDir, "nube")
+
+    fun cargar(ctx: Context) { conectada = marca(ctx).exists() }
+
+    /** Sube lo que haya cambiado. Sin red o sin permiso no hace nada: se reintenta en el próximo cambio o apertura. */
+    fun subir(ctx: Context) {
+        val app = ctx.applicationContext
+        if (!marca(app).exists()) return
+        alcance.launch {
+            runCatching {
+                turno.withLock {
+                    val r = Tasks.await(Identity.getAuthorizationClient(app).authorize(pedido))
+                    if (!r.hasResolution()) enviar(app, r.accessToken!!)
+                }
+            }
+        }
+    }
+
+    private fun enviar(ctx: Context, token: String) {
+        val almacen = Almacen(ctx)
+        val lista = almacen.leer()
+        if (lista.isEmpty()) return // una app vacía nunca pisa la copia buena
+        val ajustes = almacen.ajustes()
+        val datos = JSONObject().put("animes", File(ctx.filesDir, "animes.json").readText())
+            .put("ajustes", ajustes.toString()).toString().toByteArray()
+        val huella = MessageDigest.getInstance("SHA-256").digest(datos).joinToString("") { "%02x".format(it) }
+        if (marca(ctx).readText() == huella) return
+        val remotos = listar(token)
+        val avatar = if (ajustes.has("avatar")) ajustes.getString("avatar") else null
+        (lista.flatMap { it.archivos() } + listOfNotNull(avatar)).distinct()
+            .filter { !it.startsWith("https://") && it !in remotos && almacen.foto(it).isFile }
+            .forEach { crear(token, it, almacen.foto(it).readBytes()) }
+        // Los datos van al final: así nunca apuntan a fotos que aún no subieron
+        val id = remotos[DATOS]
+        if (id == null) crear(token, DATOS, datos)
+        else pedir(token, "$SUBIDA/$id?uploadType=media", "application/json", datos, "PATCH")
+        marca(ctx).writeText(huella)
+    }
+
+    /** Primer inicio de sesión: recupera la copia (si hay) y activa la subida. Devuelve si recuperó algo. */
+    private fun conectar(ctx: Context, token: String): Boolean {
+        val almacen = Almacen(ctx)
+        val remotos = listar(token)
+        val id = remotos[DATOS]
+        if (id != null) {
+            val o = JSONObject(String(pedir(token, "$API/$id?alt=media")))
+            val fotos = remotos.filterKeys { it != DATOS && !almacen.foto(it).isFile }.toList()
+            fotos.forEachIndexed { i, (nombre, foto) ->
+                aviso = "${i + 1} de ${fotos.size} fotos"
+                val temporal = File(ctx.cacheDir, "nube.tmp")
+                temporal.writeBytes(pedir(token, "$API/$foto?alt=media"))
+                temporal.renameTo(almacen.foto(File(nombre).name))
+            }
+            almacen.unir(o.getString("animes"), o.getString("ajustes"), almacen.leer())
+        }
+        marca(ctx).writeText("")
+        return id != null
+    }
+
+    fun alEntrar(ctx: Activity, token: String) {
+        alcance.launch {
+            aviso = "Buscando tu copia…"
+            val r = runCatching { turno.withLock { conectar(ctx.applicationContext, token) } }
+            aviso = null
+            ctx.runOnUiThread {
+                r.onSuccess {
+                    conectada = true
+                    subir(ctx)
+                    Toast.makeText(ctx, if (it) "Copia restaurada" else "Copia automática activada", Toast.LENGTH_LONG).show()
+                    if (it) ctx.recreate()
+                }.onFailure { error(ctx, it) }
+            }
+        }
+    }
+
+    fun error(ctx: Context, e: Throwable) =
+        Toast.makeText(ctx, "No se pudo conectar con Google: ${e.message}", Toast.LENGTH_LONG).show()
+
+    private fun listar(token: String): Map<String, String> {
+        val salida = LinkedHashMap<String, String>()
+        var pagina = ""
+        do {
+            val o = JSONObject(String(pedir(token, "$API?spaces=appDataFolder&pageSize=1000&orderBy=modifiedTime%20desc&fields=nextPageToken,files(id,name)$pagina")))
+            val a = o.getJSONArray("files")
+            for (i in 0 until a.length()) a.getJSONObject(i).let { salida.putIfAbsent(it.getString("name"), it.getString("id")) }
+            val sigue = o.optString("nextPageToken")
+            pagina = "&pageToken=$sigue"
+        } while (sigue.isNotEmpty())
+        return salida
+    }
+
+    private fun crear(token: String, nombre: String, bytes: ByteArray) {
+        val corte = "mita${System.nanoTime()}"
+        val meta = JSONObject().put("name", nombre).put("parents", org.json.JSONArray().put("appDataFolder"))
+        val cuerpo = "--$corte\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n$meta\r\n--$corte\r\nContent-Type: application/octet-stream\r\n\r\n".toByteArray() +
+            bytes + "\r\n--$corte--".toByteArray()
+        pedir(token, "$SUBIDA?uploadType=multipart", "multipart/related; boundary=$corte", cuerpo)
+    }
+
+    private fun pedir(token: String, url: String, tipo: String? = null, cuerpo: ByteArray? = null, metodo: String? = null): ByteArray {
+        val con = URL(url).openConnection() as HttpURLConnection
+        con.connectTimeout = 15_000
+        con.readTimeout = 30_000
+        con.setRequestProperty("Authorization", "Bearer $token")
+        if (cuerpo != null) {
+            con.requestMethod = "POST"
+            metodo?.let { con.setRequestProperty("X-HTTP-Method-Override", it) }
+            con.setRequestProperty("Content-Type", tipo)
+            con.doOutput = true
+            con.outputStream.use { it.write(cuerpo) }
+        }
+        check(con.responseCode in 200..299) { "Drive respondió ${con.responseCode}" }
+        return con.inputStream.use { it.readBytes() }
+    }
+}
+
+/** Devuelve la acción de iniciar sesión con Google. */
+@Composable
+fun rememberEntrar(): () -> Unit {
+    val ctx = LocalContext.current as Activity
+    val cliente = remember { Identity.getAuthorizationClient(ctx) }
+    val permiso = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) {
+        runCatching { cliente.getAuthorizationResultFromIntent(it.data).accessToken!! }
+            .onSuccess { token -> Nube.alEntrar(ctx, token) }
+            .onFailure { e -> Nube.error(ctx, e) }
+    }
+    return {
+        cliente.authorize(Nube.pedido)
+            .addOnSuccessListener { r ->
+                if (r.hasResolution()) permiso.launch(IntentSenderRequest.Builder(r.pendingIntent!!.intentSender).build())
+                else Nube.alEntrar(ctx, r.accessToken!!)
+            }
+            .addOnFailureListener { Nube.error(ctx, it) }
+    }
+}

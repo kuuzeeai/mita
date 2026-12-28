@@ -95,11 +95,16 @@ fun Ajustes(modo: Int, alCambiarTema: (Int) -> Unit, alExportar: (Uri) -> Unit, 
                 Text("思い出 $version", Modifier.align(Alignment.CenterHorizontally), color = c.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
             }
             "copia" -> Pagina("Copia de seguridad", "Animes, fotos, perfil y ajustes", R.drawable.ic_nube, MaterialShapes.Cookie9Sided.toShape(), { pagina = "" }) {
-                Bloque(0, "Guardar") {
+                val entrar = rememberEntrar()
+                Bloque(0, "Automática") {
+                    Text(if (Nube.conectada) "Activada: se guarda sola en tu Google Drive." else "Se guarda sola y vuelve al reinstalar.", color = c.onSurfaceVariant)
+                    if (!Nube.conectada) Button(entrar, Modifier.fillMaxWidth().height(52.dp)) { Text("Iniciar sesión con Google") }
+                }
+                Bloque(1, "Guardar") {
                     Text("Guárdala antes de desinstalar.", color = c.onSurfaceVariant)
                     Button({ exportar.launch("mita-copia.zip") }, Modifier.fillMaxWidth().height(52.dp)) { Text("Exportar") }
                 }
-                Bloque(1, "Recuperar") {
+                Bloque(2, "Recuperar") {
                     FilledTonalButton({ importar.launch(arrayOf("application/zip", "application/octet-stream")) }, Modifier.fillMaxWidth().height(52.dp)) { Text("Importar") }
                 }
             }
