@@ -98,7 +98,11 @@ fun Ajustes(modo: Int, alCambiarTema: (Int) -> Unit, alExportar: (Uri) -> Unit, 
                 val entrar = rememberEntrar()
                 Bloque(0, "Automática") {
                     Text(if (Nube.conectada) "Activada: se guarda sola en tu Google Drive." else "Se guarda sola y vuelve al reinstalar.", color = c.onSurfaceVariant)
-                    if (!Nube.conectada) Button(entrar, Modifier.fillMaxWidth().height(52.dp)) { Text("Iniciar sesión con Google") }
+                    if (Nube.conectada) {
+                        Text(Nube.avance ?: Nube.ultima?.let { "Última copia: $it" } ?: "Aún no hay una copia completa.", color = c.onSurface)
+                        Nube.fallo?.let { Text("No se pudo guardar: $it", color = c.error) }
+                    }
+                    if (!Nube.conectada || Nube.fallo != null) Button(entrar, Modifier.fillMaxWidth().height(52.dp)) { Text("Iniciar sesión con Google") }
                 }
                 Bloque(1, "Guardar") {
                     Text("Guárdala antes de desinstalar.", color = c.onSurfaceVariant)

@@ -10,5 +10,5 @@ MainActivity, Inicio, Buscar, Detalle, Formulario, Perfil, Ajustes, Datos, Tempo
 - Probar: cantidad de episodios editada a mano se respeta (subido 25 dic).
 - Probar: textos de Perfil y barra oculta en vistos/viendo/pendientes.
 - Recuperar fotos faltantes de la copia que salió cortada.
-- Copia automática en Drive (Nube.kt): sin probar; falta registrar Mita en Google Cloud (SHA-1 en la nota del Release).
+- Copia automática en Drive (Nube.kt): sesión OK (28 dic, cliente OAuth en modo Prueba, el permiso puede caducar a los 7 días). Probar avance, "Última copia" y restaurar al reinstalar.
 - Series guardadas por separado no se unen solas; horas exactas por minutos reales.

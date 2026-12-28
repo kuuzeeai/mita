@@ -2,6 +2,10 @@ package com.kuuzeeai.mita
 
 import android.app.Activity
 import android.content.Context
+import android.os.Handler
+import android.os.Looper
+import java.text.DateFormat
+import java.util.Date
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
@@ -35,6 +39,10 @@ object Nube {
     /** Texto del diálogo mientras se recupera la copia. */
     var aviso by mutableStateOf<String?>(null)
     var conectada by mutableStateOf(false)
+    /** Avance de la subida en curso, error del último intento y fecha de la última copia completa. */
+    var avance by mutableStateOf<String?>(null)
+    var fallo by mutableStateOf<String?>(null)
+    var ultima by mutableStateOf<String?>(null)
 
     val pedido: AuthorizationRequest = AuthorizationRequest.builder()
         .setRequestedScopes(listOf(Scope("https://www.googleapis.com/auth/drive.appdata"))).build()
@@ -42,18 +50,39 @@ object Nube {
     // Fuera de la copia de Android: tras reinstalar siempre se recupera antes de subir
     private fun marca(ctx: Context) = File(ctx.noBackupFilesDir, "nube")
 
-    fun cargar(ctx: Context) { conectada = marca(ctx).exists() }
+    fun cargar(ctx: Context) {
+        conectada = marca(ctx).exists()
+        fechar(ctx)
+    }
+
+    // La marca solo tiene contenido tras una subida completa; su fecha es la de esa copia
+    private fun fechar(ctx: Context) {
+        val m = marca(ctx)
+        ultima = if (m.length() > 0) DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(m.lastModified())) else null
+    }
+
+    private fun fallar(ctx: Context, texto: String) {
+        val nuevo = fallo == null
+        fallo = texto
+        if (nuevo) Handler(Looper.getMainLooper()).post { Toast.makeText(ctx, "No se guardó la copia en Drive", Toast.LENGTH_LONG).show() }
+    }
 
     /** Sube lo que haya cambiado. Sin red o sin permiso no hace nada: se reintenta en el próximo cambio o apertura. */
     fun subir(ctx: Context) {
         val app = ctx.applicationContext
         if (!marca(app).exists()) return
         alcance.launch {
-            runCatching {
-                turno.withLock {
+            turno.withLock {
+                runCatching {
                     val r = Tasks.await(Identity.getAuthorizationClient(app).authorize(pedido))
-                    if (!r.hasResolution()) enviar(app, r.accessToken!!)
-                }
+                    if (r.hasResolution()) fallar(app, "Google pide iniciar sesión otra vez")
+                    else {
+                        enviar(app, r.accessToken!!)
+                        fallo = null
+                        fechar(app)
+                    }
+                }.onFailure { fallar(app, it.message ?: "Sin conexión") }
+                avance = null
             }
         }
     }
@@ -67,11 +96,18 @@ object Nube {
             .put("ajustes", ajustes.toString()).toString().toByteArray()
         val huella = MessageDigest.getInstance("SHA-256").digest(datos).joinToString("") { "%02x".format(it) }
         if (marca(ctx).readText() == huella) return
+        avance = "Preparando…"
         val remotos = listar(token)
         val avatar = if (ajustes.has("avatar")) ajustes.getString("avatar") else null
         (lista.flatMap { it.archivos() } + listOfNotNull(avatar)).distinct()
             .filter { !it.startsWith("https://") && it !in remotos && almacen.foto(it).isFile }
-            .forEach { crear(token, it, almacen.foto(it).readBytes()) }
+            .let { faltan ->
+                faltan.forEachIndexed { i, n ->
+                    avance = "Subiendo foto ${i + 1} de ${faltan.size}"
+                    crear(token, n, almacen.foto(n).readBytes())
+                }
+            }
+        avance = "Guardando la lista…"
         // Los datos van al final: así nunca apuntan a fotos que aún no subieron
         val id = remotos[DATOS]
         if (id == null) crear(token, DATOS, datos)
@@ -107,6 +143,7 @@ object Nube {
             ctx.runOnUiThread {
                 r.onSuccess {
                     conectada = true
+                    fallo = null
                     subir(ctx)
                     Toast.makeText(ctx, if (it) "Copia restaurada" else "Copia automática activada", Toast.LENGTH_LONG).show()
                     if (it) ctx.recreate()
