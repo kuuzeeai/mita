@@ -1,6 +1,21 @@
 package com.kuuzeeai.mita
 
 import android.app.Activity
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.Service
+import android.content.Intent
+import android.content.pm.ServiceInfo
+import android.os.Build
+import android.os.PowerManager
+import java.io.IOException
+import java.util.concurrent.Callable
+import java.util.concurrent.ExecutionException
+import java.util.concurrent.ExecutorCompletionService
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.delay
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
@@ -73,16 +88,27 @@ object Nube {
         if (!marca(app).exists()) return
         alcance.launch {
             turno.withLock {
-                runCatching {
-                    val r = Tasks.await(Identity.getAuthorizationClient(app).authorize(pedido))
-                    if (r.hasResolution()) fallar(app, "Google pide iniciar sesión otra vez")
-                    else {
-                        enviar(app, r.accessToken!!)
-                        fallo = null
-                        fechar(app)
+                var intento = 0
+                while (true) {
+                    val r = runCatching {
+                        val permiso = Tasks.await(Identity.getAuthorizationClient(app).authorize(pedido))
+                        if (permiso.hasResolution()) fallar(app, "Google pide iniciar sesión otra vez")
+                        else {
+                            enviar(app, permiso.accessToken!!)
+                            fallo = null
+                            fechar(app)
+                        }
                     }
-                }.onFailure { fallar(app, it.message ?: "Sin conexión") }
+                    val e = r.exceptionOrNull() ?: break
+                    if (++intento == 5) {
+                        fallar(app, if (e is IOException) "sin internet; se reintenta al abrir Mita" else e.message ?: "error desconocido")
+                        break
+                    }
+                    avance = "Sin conexión, reintentando…"
+                    delay(10_000L * intento)
+                }
                 avance = null
+                app.stopService(Intent(app, SubidaServicio::class.java))
             }
         }
     }
@@ -99,14 +125,14 @@ object Nube {
         avance = "Preparando…"
         val remotos = listar(token)
         val avatar = if (ajustes.has("avatar")) ajustes.getString("avatar") else null
-        (lista.flatMap { it.archivos() } + listOfNotNull(avatar)).distinct()
-            .filter { !it.startsWith("https://") && it !in remotos && almacen.foto(it).isFile }
-            .let { faltan ->
-                faltan.forEachIndexed { i, n ->
-                    avance = "Subiendo foto ${i + 1} de ${faltan.size}"
-                    crear(token, n, almacen.foto(n).readBytes())
-                }
-            }
+        val fotos = (lista.flatMap { it.archivos() } + listOfNotNull(avatar)).distinct()
+            .filter { !it.startsWith("https://") && almacen.foto(it).isFile }
+        val faltan = fotos.filter { it !in remotos }
+        val ya = fotos.size - faltan.size
+        // Con muchas fotos se pide seguir trabajando aunque se salga de la app
+        if (faltan.size > 20) runCatching { ctx.startForegroundService(Intent(ctx, SubidaServicio::class.java)) }
+        avance = "Subiendo foto $ya de ${fotos.size}"
+        enParalelo(faltan, { avance = "Subiendo foto ${ya + it} de ${fotos.size}" }) { crear(token, it, almacen.foto(it).readBytes()) }
         avance = "Guardando la lista…"
         // Los datos van al final: así nunca apuntan a fotos que aún no subieron
         val id = remotos[DATOS]
@@ -123,11 +149,11 @@ object Nube {
         if (id != null) {
             val o = JSONObject(String(pedir(token, "$API/$id?alt=media")))
             val fotos = remotos.filterKeys { it != DATOS && !almacen.foto(it).isFile }.toList()
-            fotos.forEachIndexed { i, (nombre, foto) ->
-                aviso = "${i + 1} de ${fotos.size} fotos"
-                val temporal = File(ctx.cacheDir, "nube.tmp")
+            enParalelo(fotos, { aviso = "$it de ${fotos.size} fotos" }) { (nombre, foto) ->
+                val limpio = File(nombre).name
+                val temporal = File(ctx.cacheDir, "nube_$limpio")
                 temporal.writeBytes(pedir(token, "$API/$foto?alt=media"))
-                temporal.renameTo(almacen.foto(File(nombre).name))
+                check(temporal.renameTo(almacen.foto(limpio))) { "No se pudo guardar una foto" }
             }
             almacen.unir(o.getString("animes"), o.getString("ajustes"), almacen.leer())
         }
@@ -155,6 +181,22 @@ object Nube {
     fun error(ctx: Context, e: Throwable) =
         Toast.makeText(ctx, "No se pudo conectar con Google: ${e.message}", Toast.LENGTH_LONG).show()
 
+    /** Hace seis a la vez; si una falla, se detiene todo. */
+    private fun <T> enParalelo(cosas: List<T>, hechas: (Int) -> Unit, hacer: (T) -> Unit) {
+        val grupo = Executors.newFixedThreadPool(6)
+        try {
+            val cola = ExecutorCompletionService<Unit>(grupo)
+            cosas.forEach { cola.submit(Callable { hacer(it) }) }
+            repeat(cosas.size) {
+                try { cola.take().get() } catch (e: ExecutionException) { throw e.cause ?: e }
+                hechas(it + 1)
+            }
+        } finally {
+            grupo.shutdownNow()
+            grupo.awaitTermination(1, TimeUnit.MINUTES)
+        }
+    }
+
     private fun listar(token: String): Map<String, String> {
         val salida = LinkedHashMap<String, String>()
         var pagina = ""
@@ -176,7 +218,7 @@ object Nube {
         pedir(token, "$SUBIDA?uploadType=multipart", "multipart/related; boundary=$corte", cuerpo)
     }
 
-    private fun pedir(token: String, url: String, tipo: String? = null, cuerpo: ByteArray? = null, metodo: String? = null): ByteArray {
+    private fun pedir(token: String, url: String, tipo: String? = null, cuerpo: ByteArray? = null, metodo: String? = null, vez: Int = 1): ByteArray {
         val con = URL(url).openConnection() as HttpURLConnection
         con.connectTimeout = 15_000
         con.readTimeout = 30_000
@@ -188,8 +230,42 @@ object Nube {
             con.doOutput = true
             con.outputStream.use { it.write(cuerpo) }
         }
-        check(con.responseCode in 200..299) { "Drive respondió ${con.responseCode}" }
+        val codigo = con.responseCode
+        // Google frena cuando van muchas seguidas: se espera y se repite
+        if ((codigo == 403 || codigo == 429 || codigo >= 500) && vez < 5) {
+            con.errorStream?.close()
+            Thread.sleep(1000L shl vez)
+            return pedir(token, url, tipo, cuerpo, metodo, vez + 1)
+        }
+        check(codigo in 200..299) { "Drive respondió $codigo" }
         return con.inputStream.use { it.readBytes() }
+    }
+}
+
+/** Solo mantiene a Mita trabajando (con internet) mientras sube. */
+class SubidaServicio : Service() {
+    private var despierto: PowerManager.WakeLock? = null
+
+    override fun onBind(intent: Intent?): android.os.IBinder? = null
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        getSystemService(NotificationManager::class.java)
+            .createNotificationChannel(NotificationChannel("copia", "Copia de seguridad", NotificationManager.IMPORTANCE_LOW))
+        val nota = Notification.Builder(this, "copia").setSmallIcon(android.R.drawable.stat_sys_upload)
+            .setContentTitle("Guardando la copia en Drive").setOngoing(true).build()
+        if (Build.VERSION.SDK_INT >= 29) startForeground(1, nota, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+        else startForeground(1, nota)
+        if (despierto == null) despierto = getSystemService(PowerManager::class.java)
+            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "mita:copia").apply { acquire(2 * 60 * 60 * 1000L) }
+        return START_NOT_STICKY
+    }
+
+    // Android limita estos servicios a unas horas al día
+    override fun onTimeout(startId: Int, fgsType: Int) = stopSelf()
+
+    override fun onDestroy() {
+        despierto?.let { if (it.isHeld) it.release() }
+        super.onDestroy()
     }
 }
 
