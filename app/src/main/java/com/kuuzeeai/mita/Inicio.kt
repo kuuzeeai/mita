@@ -178,7 +178,7 @@ fun Inicio(lista: List<Anime>, almacen: Almacen, abrir: (Anime) -> Unit, estreno
         "Agregados hace poco" to lista.sortedByDescending { it.id }.take(15),
         "Mejor puntuados" to lista.filter { it.puntos() > 0 }.sortedByDescending { it.puntos() }.take(15),
         "Pendientes" to lista.filter { it.estado == "Pendiente" },
-    ) + lista.flatMap { it.listaGeneros() }.groupingBy { it }.eachCount().entries.sortedByDescending { it.value }.take(8)
+    ) + lista.flatMap { it.listaGeneros() }.groupingBy { it }.eachCount().entries.sortedByDescending { it.value }.take(10)
         .map { (g, _) -> g to lista.filter { g in it.listaGeneros() } }
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val alcance = rememberCoroutineScope()
