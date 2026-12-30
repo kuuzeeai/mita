@@ -34,6 +34,13 @@ data class Anime(
     /** Una película cuenta como uno, aunque la ficha traiga los episodios de la serie. */
     fun capitulos() = if (esPelicula()) 1 else episodios.toIntOrNull() ?: 0
 
+    /** Episodios ya emitidos que todavía no se agregaron a lo guardado. */
+    fun nuevos(): Int {
+        val tengo = episodios.toIntOrNull() ?: return 0
+        val hay = runCatching { JSONObject(extra).optString("hay").toIntOrNull() }.getOrNull() ?: return 0
+        return (hay - tengo).coerceAtLeast(0)
+    }
+
     fun idsAniList() = runCatching {
         val o = JSONObject(extra)
         val mas = o.optJSONArray("ids")

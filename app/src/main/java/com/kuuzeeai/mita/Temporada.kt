@@ -485,9 +485,21 @@ fun EnVivo(lista: () -> List<Anime>, cambiar: (Anime) -> Unit) {
         var nuevos = 0
         for ((id, temporadas) in cambios) {
             val a = lista().firstOrNull { it.id == id } ?: continue
-            val n = contar(a, temporadas)
+            // No se agregan solos: se anota cuántos hay y lo guardado queda igual hasta tocar Actualizar
+            val al = contar(a.copy(episodios = ""), temporadas)
+            val extra = JSONObject(al.extra).put("hay", al.episodios)
+            val n = if (a.episodios.isBlank()) al.copy(extra = extra.toString()) else {
+                extra.put("auto", a.episodios)
+                extra.optJSONArray("datos")?.let { d ->
+                    for (i in 0 until d.length()) d.getJSONArray(i).let { par ->
+                        if (par.getString(0) == "Episodios") par.put(1, a.episodios)
+                        if (par.getString(0) == "Temporadas") par.put(1, a.temporadas)
+                    }
+                }
+                a.copy(extra = extra.toString())
+            }
             if (n != a) cambiar(n)
-            nuevos += ((n.episodios.toIntOrNull() ?: 0) - (a.episodios.toIntOrNull() ?: 0)).coerceAtLeast(0)
+            nuevos += (n.nuevos() - a.nuevos()).coerceAtLeast(0)
         }
         prefs.edit().putLong("vivo", System.currentTimeMillis()).apply()
         if (nuevos > 0) Toast.makeText(ctx, "$nuevos episodios nuevos", Toast.LENGTH_SHORT).show()

@@ -115,7 +115,8 @@ private fun Carrusel(lista: List<Anime>, almacen: Almacen, abrir: (Anime) -> Uni
             delay(if (aMedias) 250L else 2000L)
             if (pager.isScrollInProgress) continue
             val quedo = kotlin.math.abs(pager.currentPageOffsetFraction) > 0.001f
-            if (!quedo && !Opc.carrusel) continue
+            // Si venía a medias y ya se acomodó solo (deslizaste), espera los 2 s completos antes de avanzar
+            if (!quedo && (aMedias || !Opc.carrusel)) continue
             try {
                 pager.animateScrollToPage(pager.currentPage + if (quedo) 0 else 1, animationSpec = tween(350, easing = FastOutSlowInEasing))
             } catch (e: kotlin.coroutines.cancellation.CancellationException) {

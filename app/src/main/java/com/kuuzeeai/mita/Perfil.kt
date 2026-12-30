@@ -241,6 +241,7 @@ fun Perfil(
                     alAjustes = alAjustes,
                 )
                 Dato("$horas h", "horas vistas · ${"%.1f".format(horas / 24f)} días", colores.primaryContainer, colores.onPrimaryContainer, lado.fillMaxWidth().tocable { }, 0)
+                Dato("${lista.count { it.nuevos() > 0 }}", "con episodios nuevos", colores.secondaryContainer, colores.onSecondaryContainer, lado.fillMaxWidth().tocable { cual = "Nuevos"; verVistos = true }, 5)
                 Row(lado, Arrangement.spacedBy(10.dp)) {
                     Dato(cuenta("Visto"), "vistos", colores.secondaryContainer, colores.onSecondaryContainer, Modifier.weight(1f).tocable { cual = "Visto"; verVistos = true }, 1)
                     Dato("$capitulos", "episodios", colores.secondaryContainer, colores.onSecondaryContainer, Modifier.weight(1f).tocable { }, 2)
@@ -283,7 +284,8 @@ fun Perfil(
 /** Todo lo marcado con un estado. */
 @Composable
 private fun Vistos(lista: List<Anime>, estado: String, almacen: Almacen, abrir: (Anime) -> Unit, volver: () -> Unit) {
-    val vistos = lista.filter { it.estado == estado }.sortedByDescending { it.id }
+    val deNuevos = estado == "Nuevos"
+    val vistos = lista.filter { if (deNuevos) it.nuevos() > 0 else it.estado == estado }.sortedByDescending { it.id }
     val colores = MaterialTheme.colorScheme
     LazyVerticalGrid(
         GridCells.Fixed(Opc.columnas), Modifier.fillMaxSize().statusBarsPadding(), contentPadding = PaddingValues(12.dp, 8.dp, 12.dp, 110.dp),
@@ -294,6 +296,14 @@ private fun Vistos(lista: List<Anime>, estado: String, almacen: Almacen, abrir: 
                 BotonRedondo(Icono.ATRAS, alTocar = volver)
             }
         }
-        items(vistos, key = { it.id }) { Poster(it, almacen, Modifier.fillMaxWidth(), abrir) }
+        items(vistos, key = { it.id }) {
+            Column {
+                Poster(it, almacen, Modifier.fillMaxWidth(), abrir)
+                if (deNuevos) {
+                    Text("Tienes ${it.episodios}", color = colores.onBackground, style = MaterialTheme.typography.bodySmall)
+                    Text(if (it.nuevos() == 1) "1 nuevo" else "${it.nuevos()} nuevos", color = colores.primary, style = MaterialTheme.typography.labelLarge)
+                }
+            }
+        }
     }
 }
