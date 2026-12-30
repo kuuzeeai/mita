@@ -23,6 +23,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import coil3.compose.AsyncImage
@@ -141,15 +142,31 @@ fun Formulario(inicial: Anime, existe: Boolean, almacen: Almacen, cerrar: () -> 
     }
     if (opciones.isNotEmpty()) ModalBottomSheet({ opciones = "" }) {
         val esPortada = opciones == "portada"
-        Column(
-            Modifier.verticalScroll(rememberScrollState()).padding(16.dp, 0.dp, 16.dp, 24.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
+        // null = tocar elige la foto; si no, las marcadas para quedarse
+        var marcadas by remember(opciones) { mutableStateOf<Set<String>?>(null) }
+        Column(Modifier.padding(16.dp, 0.dp, 16.dp, 24.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(if (esPortada) "Portada" else "Foto de atrás", style = MaterialTheme.typography.titleLargeEmphasized)
-            OutlinedButton({
+            val quedan = marcadas
+            if (quedan == null) {
+                OutlinedButton({ marcadas = emptySet() }, Modifier.fillMaxWidth()) { Text("Elegir cuáles quedan") }
+            } else {
+                Button({ a = soloEstas(a, esPortada, quedan, almacen); marcadas = null }, Modifier.fillMaxWidth(), enabled = quedan.isNotEmpty()) {
+                    Text("Quedarme con ${quedan.size}")
+                }
+                TextButton({ marcadas = null }, Modifier.fillMaxWidth()) { Text("Cancelar") }
+            }
+            if (quedan == null && runCatching { JSONObject(a.extra).has("fuera") }.getOrDefault(false)) {
+                TextButton({
+                    a = a.copy(extra = JSONObject(a.extra).apply { remove("fuera") }.toString())
+                    opciones = ""
+                    Toast.makeText(ctx, "Toca Actualizar para traerlas de nuevo", Toast.LENGTH_LONG).show()
+                }, Modifier.fillMaxWidth()) { Text("Restaurar fotos quitadas") }
+            }
+            if (quedan == null) OutlinedButton({
                 opciones = ""
                 if (esPortada) elegir.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) else delCelular()
             }, Modifier.fillMaxWidth()) { Text("Elegir de mi celular") }
+            Column(Modifier.weight(1f, false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             // Las portadas van de a dos por fila; las fotos de atrás, a lo ancho
             (if (esPortada) portadas else galeria).chunked(if (esPortada) 2 else 1).forEach { fila ->
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -158,14 +175,20 @@ fun Formulario(inicial: Anime, existe: Boolean, almacen: Almacen, cerrar: () -> 
                         AsyncImage(
                             almacen.foto(nombre), null,
                             Modifier.fillMaxWidth().aspectRatio(if (esPortada) 0.68f else 16 / 9f).clip(MaterialTheme.shapes.large)
-                                .clickable { a = if (esPortada) a.copy(portada = nombre) else a.copy(fondo = nombre); opciones = "" },
+                                .alpha(if (quedan == null || nombre in quedan) 1f else 0.35f)
+                                .clickable {
+                                    if (quedan != null) marcadas = if (nombre in quedan) quedan - nombre else quedan + nombre
+                                    else { a = if (esPortada) a.copy(portada = nombre) else a.copy(fondo = nombre); opciones = "" }
+                                },
                             contentScale = ContentScale.Crop,
                         )
+                        if (quedan != null && nombre in quedan) Pill(Modifier.align(Alignment.TopEnd).padding(8.dp), "✓")
                         Pill(Modifier.align(Alignment.BottomStart).padding(8.dp), remember(nombre) { etiqueta(a.extra, nombre, esPortada, almacen) })
                         }
                     }
                     if (esPortada && fila.size == 1) Spacer(Modifier.weight(1f))
                 }
+            }
             }
         }
     }
@@ -175,6 +198,29 @@ fun Formulario(inicial: Anime, existe: Boolean, almacen: Almacen, cerrar: () -> 
         dismissButton = { TextButton({ confirmar = false }) { Text("Cancelar") } },
         title = { Text("¿Borrar ${inicial.nombre}?") },
     )
+}
+
+/** Reconoce una foto por su contenido, para que Actualizar no la vuelva a traer. */
+internal fun huella(archivo: java.io.File) = archivo.readBytes().let { "${it.size}_${it.contentHashCode()}" }
+
+/** Saca de la ficha las fotos no marcadas; el archivo se borra al abrir la app y no entra en la copia. */
+private fun soloEstas(a: Anime, esPortada: Boolean, quedan: Set<String>, almacen: Almacen): Anime {
+    val f = JSONObject(a.extra)
+    val clave = if (esPortada) "portadas" else "galeria"
+    val vieja = f.getJSONArray(clave).let { l -> (0 until l.length()).map { l.getString(it) } }.filter { it.isNotEmpty() }
+    val nueva = vieja.filter { it in quedan }
+    if (nueva.isEmpty()) return a
+    val fuera = f.optJSONArray("fuera") ?: JSONArray()
+    for (n in vieja - quedan) {
+        runCatching { fuera.put(huella(almacen.foto(n))) }
+        // Estas entradas también nombran el archivo y lo dejarían guardado
+        f.optJSONObject("fuentes")?.remove(n)
+        f.optJSONObject("pos")?.remove(n)
+    }
+    val extra = f.put(clave, JSONArray(nueva)).put("fuera", fuera).toString()
+    val actual = if (esPortada) a.portada else a.fondo
+    val elegida = if (actual in vieja && actual !in quedan) nueva.first() else actual
+    return if (esPortada) a.copy(extra = extra, portada = elegida) else a.copy(extra = extra, fondo = elegida)
 }
 
 /** "TMDB · 1000 px". Las fotos de atrás siempre son de TMDB. */

@@ -371,6 +371,15 @@ private fun actualizar(a: Anime, almacen: Almacen): Anime {
     check(fallos == 0)
     val extra = JSONObject(a.extra.ifBlank { "{}" })
     val recibido = JSONObject(bajado)
+    // Las que quitaste no vuelven
+    val fuera = extra.optJSONArray("fuera")?.let { l -> (0 until l.length()).map { l.getString(it) }.toSet() }.orEmpty()
+    if (fuera.isNotEmpty()) for (c in listOf("galeria", "portadas")) {
+        val l = recibido.getJSONArray(c)
+        val (quitadas, quedan) = (0 until l.length()).map { l.getString(it) }.filter { it.isNotEmpty() }
+            .partition { huella(almacen.foto(it)) in fuera }
+        quitadas.forEach { recibido.optJSONObject("fuentes")?.remove(it) }
+        recibido.put(c, JSONArray(quedan))
+    }
     for (c in listOf("galeria", "portadas", "personajes", "reparto", "relacionados")) {
         if (recibido.getJSONArray(c).length() > 0) extra.put(c, recibido.getJSONArray(c))
     }

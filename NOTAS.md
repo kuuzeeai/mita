@@ -13,3 +13,4 @@ MainActivity, Inicio, Buscar, Detalle, Formulario, Perfil, Ajustes, Datos, Tempo
 - Copia automática en Drive (Nube.kt): sesión OK (28 dic, cliente OAuth en modo Prueba, el permiso puede caducar a los 7 días). Probar avance, "Última copia" y restaurar al reinstalar.
 - Series guardadas por separado no se unen solas; horas exactas por minutos reales.
 - Episodios nuevos ya no se agregan solos (extra "hay"; burbuja en Perfil). Probar eso y el carrusel al regresar (30 dic).
+- Editar > portada/foto de atrás > "Elegir cuáles quedan" (extra "fuera"; Actualizar no las trae). Probar, con copia y restaurar.
