@@ -26,6 +26,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
@@ -128,7 +129,8 @@ private fun Carrusel(lista: List<Anime>, almacen: Almacen, abrir: (Anime) -> Uni
     Box {
         HorizontalPager(pager) { pagina ->
             val a = lista[pagina % n]
-            Box(Modifier.fillMaxWidth().height(430.dp).tocable { abrir(a) }) {
+            // Recorta: con el paralaje la foto se salía y tapaba parte de la página vecina
+            Box(Modifier.fillMaxWidth().height(430.dp).clipToBounds().tocable { abrir(a) }) {
                 Foto(a, almacen, Modifier.fillMaxSize().graphicsLayer {
                     // Paralaje: el fondo se mueve más lento que la página
                     translationX = ((pager.currentPage - pagina) + pager.currentPageOffsetFraction) * size.width * 0.4f
