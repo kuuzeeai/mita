@@ -89,7 +89,7 @@ fun Ajustes(modo: Int, alCambiarTema: (Int) -> Unit, alExportar: (Uri) -> Unit, 
                 Fila(3, "Portadas y fondos", "Columnas, nota y movimiento", R.drawable.ic_play, MaterialShapes.Cookie12Sided.toShape()) { abrir("portadas", it) }
                 Titulo("Ayuda")
                 Fila(4, "Reportar error", "Se abre GitHub", R.drawable.ic_info, MaterialShapes.Cookie9Sided.toShape()) {
-                    runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/kuuzeeai/mita/issues/new"))) }
+                    runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/kuzeOfc/mita/issues/new"))) }
                 }
                 val version = remember { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName.orEmpty() }
                 Text("思い出 $version", Modifier.align(Alignment.CenterHorizontally), color = c.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
