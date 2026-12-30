@@ -24,6 +24,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.scale
+import androidx.compose.foundation.border
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import coil3.compose.AsyncImage
@@ -140,49 +142,62 @@ fun Formulario(inicial: Anime, existe: Boolean, almacen: Almacen, cerrar: () -> 
             if (existe) TextButton({ confirmar = true }, Modifier.align(Alignment.CenterHorizontally)) { Text("Borrar anime", color = Color(0xFFC4284A)) }
         }
     }
-    if (opciones.isNotEmpty()) ModalBottomSheet({ opciones = "" }) {
+    if (opciones.isNotEmpty()) androidx.compose.ui.window.Dialog(
+        { opciones = "" }, androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
+    ) {
         val esPortada = opciones == "portada"
-        // null = tocar elige la foto; si no, las marcadas para quedarse
-        var marcadas by remember(opciones) { mutableStateOf<Set<String>?>(null) }
-        Column(Modifier.padding(16.dp, 0.dp, 16.dp, 24.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(if (esPortada) "Portada" else "Foto de atrás", style = MaterialTheme.typography.titleLargeEmphasized)
-            val quedan = marcadas
-            if (quedan == null) {
-                OutlinedButton({ marcadas = emptySet() }, Modifier.fillMaxWidth()) { Text("Elegir cuáles quedan") }
-            } else {
-                Button({ a = soloEstas(a, esPortada, quedan, almacen); marcadas = null }, Modifier.fillMaxWidth(), enabled = quedan.isNotEmpty()) {
-                    Text("Quedarme con ${quedan.size}")
-                }
-                TextButton({ marcadas = null }, Modifier.fillMaxWidth()) { Text("Cancelar") }
+        val clave = if (esPortada) "portadas" else "galeria"
+        // En orden: la 1 queda puesta. Si ya habías elegido, vienen marcadas
+        var marcadas by remember(opciones) {
+            val todas = if (esPortada) portadas else galeria
+            val antes = runCatching { JSONObject(a.extra).has("orden_$clave") }.getOrDefault(false)
+            val puesta = if (esPortada) a.portada else a.fondo
+            mutableStateOf(if (antes) (listOf(puesta).filter { it in todas } + todas).distinct() else emptyList<String>())
+        }
+        val scroll = remember(opciones) { androidx.compose.foundation.ScrollState(0) }
+        Column(
+            Modifier.fillMaxSize().background(colores.background).statusBarsPadding().navigationBarsPadding().padding(16.dp, 0.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                IconButton({ opciones = "" }) { Dibujo(Icono.CERRAR, tam = 18.dp) }
+                Text(if (esPortada) "Portadas" else "Fotos de atrás", Modifier.weight(1f).padding(start = 8.dp), style = MaterialTheme.typography.titleLargeEmphasized, color = colores.onBackground)
+                Button({
+                    if (marcadas.isNotEmpty()) a = soloEstas(a, esPortada, marcadas, almacen)
+                    opciones = if (esPortada && galeria.isNotEmpty()) "fondo" else ""
+                    if (opciones.isEmpty()) Toast.makeText(ctx, "Toca Guardar para confirmar", Toast.LENGTH_SHORT).show()
+                }) { Text(if (marcadas.isEmpty()) "Saltar" else "Guardar") }
             }
-            if (quedan == null && runCatching { JSONObject(a.extra).has("fuera") }.getOrDefault(false)) {
-                TextButton({
-                    a = a.copy(extra = JSONObject(a.extra).apply { remove("fuera") }.toString())
+            Text("Marca en orden las que quieres: la 1 va primero y las sin número se quitan.", style = MaterialTheme.typography.bodySmall, color = colores.onSurfaceVariant)
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedButton({
+                    opciones = ""
+                    if (esPortada) elegir.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) else delCelular()
+                }, Modifier.weight(1f)) { Text("De mi celular") }
+                if (runCatching { JSONObject(a.extra).has("fuera") }.getOrDefault(false)) OutlinedButton({
+                    a = a.copy(extra = JSONObject(a.extra).apply { remove("fuera"); remove("orden_portadas"); remove("orden_galeria") }.toString())
                     opciones = ""
                     Toast.makeText(ctx, "Toca Actualizar para traerlas de nuevo", Toast.LENGTH_LONG).show()
-                }, Modifier.fillMaxWidth()) { Text("Restaurar fotos quitadas") }
+                }, Modifier.weight(1f)) { Text("Restaurar") }
             }
-            if (quedan == null) OutlinedButton({
-                opciones = ""
-                if (esPortada) elegir.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) else delCelular()
-            }, Modifier.fillMaxWidth()) { Text("Elegir de mi celular") }
-            Column(Modifier.weight(1f, false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(Modifier.weight(1f).verticalScroll(scroll).padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             // Las portadas van de a dos por fila; las fotos de atrás, a lo ancho
             (if (esPortada) portadas else galeria).chunked(if (esPortada) 2 else 1).forEach { fila ->
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     fila.forEach { nombre ->
-                        Box(Modifier.weight(1f)) {
+                        val numero = marcadas.indexOf(nombre) + 1
+                        Box(Modifier.weight(1f).scale(if (numero > 0) 0.94f else 1f)) {
                         AsyncImage(
                             almacen.foto(nombre), null,
                             Modifier.fillMaxWidth().aspectRatio(if (esPortada) 0.68f else 16 / 9f).clip(MaterialTheme.shapes.large)
-                                .alpha(if (quedan == null || nombre in quedan) 1f else 0.35f)
-                                .clickable {
-                                    if (quedan != null) marcadas = if (nombre in quedan) quedan - nombre else quedan + nombre
-                                    else { a = if (esPortada) a.copy(portada = nombre) else a.copy(fondo = nombre); opciones = "" }
-                                },
+                                .border(if (numero > 0) 4.dp else 0.dp, if (numero > 0) colores.primary else Color.Transparent, MaterialTheme.shapes.large)
+                                .alpha(if (marcadas.isEmpty() || numero > 0) 1f else 0.4f)
+                                .clickable { marcadas = if (numero > 0) marcadas - nombre else marcadas + nombre },
                             contentScale = ContentScale.Crop,
                         )
-                        if (quedan != null && nombre in quedan) Pill(Modifier.align(Alignment.TopEnd).padding(8.dp), "✓")
+                        if (numero > 0) Box(Modifier.align(Alignment.TopEnd).padding(8.dp).size(32.dp).background(colores.primary, androidx.compose.foundation.shape.CircleShape), Alignment.Center) {
+                            Text("$numero", color = colores.onPrimary, style = MaterialTheme.typography.titleMedium)
+                        }
                         Pill(Modifier.align(Alignment.BottomStart).padding(8.dp), remember(nombre) { etiqueta(a.extra, nombre, esPortada, almacen) })
                         }
                     }
@@ -204,22 +219,21 @@ fun Formulario(inicial: Anime, existe: Boolean, almacen: Almacen, cerrar: () -> 
 internal fun huella(archivo: java.io.File) = archivo.readBytes().let { "${it.size}_${it.contentHashCode()}" }
 
 /** Saca de la ficha las fotos no marcadas; el archivo se borra al abrir la app y no entra en la copia. */
-private fun soloEstas(a: Anime, esPortada: Boolean, quedan: Set<String>, almacen: Almacen): Anime {
+private fun soloEstas(a: Anime, esPortada: Boolean, quedan: List<String>, almacen: Almacen): Anime {
     val f = JSONObject(a.extra)
     val clave = if (esPortada) "portadas" else "galeria"
     val vieja = f.getJSONArray(clave).let { l -> (0 until l.length()).map { l.getString(it) } }.filter { it.isNotEmpty() }
-    val nueva = vieja.filter { it in quedan }
+    val nueva = quedan.filter { it in vieja }
     if (nueva.isEmpty()) return a
     val fuera = f.optJSONArray("fuera") ?: JSONArray()
-    for (n in vieja - quedan) {
+    for (n in vieja - quedan.toSet()) {
         runCatching { fuera.put(huella(almacen.foto(n))) }
         // Estas entradas también nombran el archivo y lo dejarían guardado
         f.optJSONObject("fuentes")?.remove(n)
         f.optJSONObject("pos")?.remove(n)
     }
-    val extra = f.put(clave, JSONArray(nueva)).put("fuera", fuera).toString()
-    val actual = if (esPortada) a.portada else a.fondo
-    val elegida = if (actual in vieja && actual !in quedan) nueva.first() else actual
+    val extra = f.put(clave, JSONArray(nueva)).put("fuera", fuera).put("orden_$clave", true).toString()
+    val elegida = nueva.first()
     return if (esPortada) a.copy(extra = extra, portada = elegida) else a.copy(extra = extra, fondo = elegida)
 }
 

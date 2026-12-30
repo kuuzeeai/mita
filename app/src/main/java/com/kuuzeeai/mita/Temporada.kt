@@ -380,6 +380,17 @@ private fun actualizar(a: Anime, almacen: Almacen): Anime {
         quitadas.forEach { recibido.optJSONObject("fuentes")?.remove(it) }
         recibido.put(c, JSONArray(quedan))
     }
+    // Se conserva el orden que elegiste; las nuevas van al final
+    for (c in listOf("galeria", "portadas")) if (extra.has("orden_$c")) {
+        val vieja = extra.getJSONArray(c).let { l -> (0 until l.length()).mapNotNull { runCatching { huella(almacen.foto(l.getString(it))) }.getOrNull() } }
+        val l = recibido.getJSONArray(c)
+        recibido.put(c, JSONArray((0 until l.length()).map { l.getString(it) }.filter { it.isNotEmpty() }
+            .sortedBy { n -> vieja.indexOf(huella(almacen.foto(n))).let { if (it < 0) Int.MAX_VALUE else it } }))
+    }
+    // La portada puesta apunta a su copia recién bajada, para que no salga repetida
+    val puesta = runCatching { huella(almacen.foto(a.portada)) }.getOrNull()
+    val portada = recibido.getJSONArray("portadas").let { l -> (0 until l.length()).map { l.getString(it) } }
+        .firstOrNull { it.isNotEmpty() && huella(almacen.foto(it)) == puesta } ?: a.portada
     for (c in listOf("galeria", "portadas", "personajes", "reparto", "relacionados")) {
         if (recibido.getJSONArray(c).length() > 0) extra.put(c, recibido.getJSONArray(c))
     }
@@ -405,7 +416,7 @@ private fun actualizar(a: Anime, almacen: Almacen): Anime {
     }
     return a.copy(
         episodios = contado.episodios, temporadas = contado.temporadas,
-        sinopsis = a.sinopsis.ifBlank { nueva.sinopsis }, fondo = fondo,
+        sinopsis = a.sinopsis.ifBlank { nueva.sinopsis }, fondo = fondo, portada = portada,
         extra = extra.put("datos", conteo.getJSONArray("datos")).put("proximo", conteo.opt("proximo")).put("auto", conteo.opt("auto")).toString(),
     )
 }
@@ -424,7 +435,7 @@ fun BotonActualizar(a: Anime, almacen: Almacen, cambiar: (Anime) -> Unit) {
                 withContext(Dispatchers.IO) { runCatching { actualizar(antes, almacen) } }
                     .onSuccess { n ->
                         // Se respeta lo que se haya cambiado mientras descargaba
-                        cambiar(ahora.copy(episodios = n.episodios, temporadas = n.temporadas, sinopsis = n.sinopsis, fondo = n.fondo, extra = n.extra))
+                        cambiar(ahora.copy(episodios = n.episodios, temporadas = n.temporadas, sinopsis = n.sinopsis, fondo = n.fondo, extra = n.extra, portada = if (ahora.portada == antes.portada) n.portada else ahora.portada))
                         val mas = (n.episodios.toIntOrNull() ?: 0) - (antes.episodios.toIntOrNull() ?: 0)
                         Toast.makeText(ctx, if (mas > 0) "Actualizado: $mas episodios más" else "Actualizado", Toast.LENGTH_SHORT).show()
                     }
